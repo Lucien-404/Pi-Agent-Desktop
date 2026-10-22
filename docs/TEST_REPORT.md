@@ -1,0 +1,73 @@
+# 首版验证报告
+
+2026-10-22，Windows x64，系统 Node 22.23.2 / npm 10.9.8 / Git 2.55.0.windows.4；应用 Electron 42.11.18 / Node 24.19.0 / Pi 1.2.0。机器为 i5-12450H、12 逻辑处理器、约 15.7 GiB RAM。固定依赖见 package-lock.json。
+
+17:44 最终验收完成：8 个单元测试、11 组源码桌面集成、11 组安装版集成、迁移 SDK/隔离回归、四阶段 SIGKILL 恢复、六组实际主题/尺寸 UI、安装/卸载均通过。当前安装包 132,498,522 bytes，Authenticode=NotSigned，SHA-256 为 e154da4a65ccbb3bb4d9b98f28532cb798c4784fcf20af3cb38339754e558cc7。installer.json 记录相同 SHA，并验证安装入口与当前构建哈希一致；SHA256SUMS.txt 随 release 提供。安装测试已经卸载临时程序，项目与测试数据保留，没有为用户留下默认安装。
+
+底层是项目依赖中的真实 Pi SDK、Agent loop、SessionManager 和 Runtime。自动测试通过官方 faux provider 接口生成可重复的离线响应，真实执行工具及 request hook；不读取用户认证、不访问付费模型。全部项目、agentDir、会话、Git 仓库、安装目录均为临时专用目录。源代码和测试迁移副本保留上游 MIT 许可；相邻插件和全局 Pi 未作修改。
+
+## 首版需求与证据
+
+| 需求           | 实现与实际验证                                                                                                                               | 证据                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| R01 桌面运行   | Electron 窗口、单实例、关闭时停止并释放任务/Host/PTY；开发构建和安装程序分别验证                                                             | e2e.json、lifecycle.json；安装结果另见 installer.json                                 |
+| R02 项目管理   | 目录选择、规范化去重、最近项目；目录失效明确报错，重新定位与每会话显式绑定，保留原 JSONL cwd header                                          | integration.json 的 R02 场景                                                          |
+| R03 对话管理   | 项目内多对话、新建/命名/搜索/归档恢复、独立草稿；导入先复制原文件，Pi 正文仍为唯一来源                                                       | integration.json、e2e.json、performance.json 的原始文件不变断言                       |
+| R04 真实聊天   | Pi 流式事件、真实 read/write、工具结果、错误后重试、停止至 settled；重复 requestId 不追加第二条用户消息                                      | m0-sdk.json、integration.json；最终 request 捕获在 adapter 测试临时根                 |
+| R05 运行选项   | Agent/可用模型/思考强度、真实生效工具和系统提示词；选项经 SDK 应用，切换 Host 后重新订阅；运行租约覆盖轮后检查点                             | m0-sdk.json、adapter-profile.json、integration.json；付费 Provider 模型菜单未人工联调 |
+| R06 对话树     | 由 Pi 原生 entry ID/parentId/label 生成回合视图；预览、定位、轮后导航、问题前重试、分支、标签、Runtime fork；旧分支保留                      | 迁移 tree fixtures、m0-sdk.json、integration.json、e2e.json、performance.json         |
+| R07 Git 同步   | 显式启用、应用分支、独立 index/commit-tree、初始/轮前/轮后/中断点、节点/双节点 Diff、预览 revision；恢复日志与补偿，重启阻断未完成操作       | unit.log、integration.json、recovery.json；四个持久化阶段均真实 SIGKILL 后恢复        |
+| R08 Agent 管理 | Profile YAML/提示词编辑、显式四类白名单、保存/校验与激活分开；受控加载、最终请求过滤与独立工具执行门控、shared/private/compaction、Host 重建 | evidence-m0.log、adapter-profile.json、integration.json、agents.png                   |
+| R09 文件工作区 | 按层文件树、Monaco/Worker、文本/图片/二进制分流、版本保存、BOM/CRLF、外部修改和脏草稿、磁盘/检查点 Diff、路径行号跳转                        | integration.json、e2e.json；自动化实际编辑并读取磁盘断言                              |
+| R10 真实终端   | node-pty + PowerShell + xterm，多个标签、输入、resize、选择输出入草稿；实测输出标记、运行循环、Ctrl+C 后继续执行                             | e2e.json、lifecycle.json、packaged-runtime.json                                       |
+| R11 持久化     | SQLite WAL/FULL 索引/设置/草稿/布局、原生 JSONL；重启重建会话状态、Host 崩溃重开、generation/revision、写租约/外部指纹、恢复中心             | e2e.json、lifecycle.json、integration.json、recovery.json、evidence-m0.log            |
+| R12 可交付性   | 锁定依赖、检查命令、Windows CI 定义、NSIS x64、文档/许可、安装版 SDK/SQLite/PTY/Monaco 与流程验证                                            | 命令记录与 JSON 见下；安装结果以 installer.json/installed-\*.json 为准                |
+
+此矩阵区分已实现功能与验证覆盖。没有把整个计划的 T01–T35 矩阵或所有 Windows 环境写成“全部通过”。安装验证报告在实际安装、集成、UI、卸载结束后生成；缺少 installer.json 时不能据本文推断安装已通过。
+
+安装版还验证了对话重命名/归档恢复和界面搜索。最后修复 SDK setModel/setThinkingLevel 自身写入 JSONL 被误判为外部改写的问题；模型/思考选择可在真实 SDK 持久化并随原生树导航保留。空闲 Host 回收同时检查 Main 任务租约，避免 SDK 已 settled、Git 轮后事务仍在执行时回收进程。安装包内文档为打包时状态，交付目录中的本报告与 evidence 包含随后执行的最终安装结论。
+
+## 可复现检查
+
+| 命令                             | 验证范围                                                                                                                                                         | 记录                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| npm ci                           | 精确依赖，下载 Electron，SQLite 单独 ABI 重建                                                                                                                    | evidence-npm-ci.log                                                                                           |
+| npm run lint / typecheck         | authored 代码的静态检查；迁移源码另由原测试覆盖                                                                                                                  | evidence-lint.log、evidence-typecheck.log                                                                     |
+| npm test                         | 8 个测试：全部迁移树边界 fixture、1,000 轮纯函数、扁平传输；真实 Git 新增/修改/删除/二进制/ignored/hooks、暂存拒绝、嵌套/父仓库、共享 common-dir 锁、filter 拒绝 | evidence-unit.log                                                                                             |
+| npm run test:m0                  | 29 个 MCP 域、34 个提示词、47 个隔离场景；上游真实 SDK shared/private/compaction/late hook；实际桌面 SDK 与 mock MCP、会话租约和外部改写                         | evidence-m0.log、m0-sdk.json、m0-mcp.json                                                                     |
+| node scripts/adapter.mjs         | 捕获最终 Provider 请求，A→B→A、不可变激活快照、压缩、非法/缺失配置、实际选中 MCP/扩展工具与未选资源、冻结 Provider 拒绝                                          | evidence-adapter.log、adapter-profile.json                                                                    |
+| npm run build                    | main/preload/host、Monaco Worker、renderer 分块、第三方许可文本                                                                                                  | evidence-build.log                                                                                            |
+| npm run test:integration         | 真实 Electron 受限 API，项目/多对话/SDK 工具/文件/树/Git/Profile/串行并行/cwd 重绑/联合恢复/Host 异常与旧版本拒绝                                                | evidence-integration.log、integration.json                                                                    |
+| npm run test:e2e                 | 窗口点击发送、Monaco 编辑保存、实际 PTY 输出与 Ctrl+C、树预览、显式空权限表单、六个尺寸主题、重启布局/历史                                                       | evidence-e2e.log、e2e.json、screenshots/                                                                      |
+| node scripts/recovery.mjs        | 在 backup_durable、files_switched、session_switched、metadata_committed 处 SIGKILL；每次重启检查 journal、禁止发送、恢复源文件/历史、重复恢复幂等                | evidence-recovery.log、recovery.json                                                                          |
+| node scripts/lifecycle.mjs       | 8 会话轮换、最多 4 个空闲 Host、实际终止 Host 后重开、旧 revision 拒绝；退出后检查所属 Host/PowerShell PID 已结束                                                | evidence-lifecycle.log、lifecycle.json                                                                        |
+| node scripts/performance.mjs     | 通过 SDK 生成并导入 10,000 entry / 1,000 轮（含 8,000 metadata），原文件不变；图形/定位/列表/300 条消息窗口                                                      | evidence-performance.log、performance.json                                                                    |
+| npm run package:win              | unsigned Windows x64 NSIS；应用自有 Pi，不引用全局目录                                                                                                           | evidence-package.log、release/                                                                                |
+| node scripts/installer-smoke.mjs | 拒绝已有用户安装；当前非提权 token 安装到临时中文/空格路径；安装版 SDK/SQLite/PTY、完整 integration 和 UI；卸载并保留项目/测试数据                               | evidence-installer.log、installer.json、installed-integration.json、installed-e2e.json、packaged-runtime.json |
+
+路径未写前缀的 JSON 均位于 docs/evidence，日志位于 docs。临时测试根写入各报告，便于检查实际 JSONL、Provider payload 和 Git 对象；测试不自动删除这些证据。
+
+## 兼容性修复与恢复边界
+
+- Pi 1.2 Provider 接收 TranscriptContext。迁移层通过公开 getCurrentSystemPrompt/getCurrentTools/normalizeContext 适配，保持最终请求和工具执行两道门控。
+- SDK 的 tools 白名单会删掉 custom tool registry，不能以此实现 Profile 权限。桌面仅加载选定资源，再用 Profile 策略限制真实可用 schema、提示词和执行；选中 MCP/扩展的实际执行测试防止“全关掉便宣称隔离通过”。
+- 原生树在进程间采用扁平 entry/parentId/label 传输，避免 Electron 对 1,000 轮深树的克隆限制。显示还原关系，事实仍为 Pi SessionManager。线性 metadata 后缀迭代处理，避免 8,000 条记录的递归栈溢出。
+- 恢复是 Git、JSONL、SQLite 之间有日志和补偿的工作流，不是跨系统原子提交。应用先持久备份，未完成 journal 阻断写入。不会 reset --hard、clean、删除分支或静默覆盖脏编辑。
+- 同 cwd 不排队抢跑；明确报告已有任务。Git common-dir 短事务锁采用非阻塞拒绝，不在持有 cwd 租约时等待另一事务，因此不形成相反顺序的等待链。外部 Git/CLI 不服从应用锁。
+
+## 实际限制和未覆盖验收
+
+1. 只交付 Windows x64、自带 Pi 1.2.0；未签名、asar:false，没有自动更新和外部 Pi 安装路径切换。Windows 可能显示未知发布者。Git 仍需在系统可执行路径中。
+2. 全部模型自动测试离线，真实运行 Pi loop 和工具；没有使用用户凭据测试商业 Provider/OAuth/计费。正常启动使用用户已有 Pi 认证，可能仍需其完成登录与模型设置。
+3. Host 为隔离生命周期和受控加载的边界，不是 OS 安全沙箱。用户授权的 shell/扩展和应用外进程具有各自文件/网络权限；文件指纹检测外部会话改写，不能阻止外部程序写入。
+4. 自定义 TUI 组件不兼容；支持 select/confirm/input/notify。MCP 仅直接工具，暂不支持交互 OAuth、!command 凭据解析、codemode/search/deferred 网关。未验证所有第三方扩展/模型 SDK 组合。
+5. Git 同步拒绝子目录项目、子模块、嵌套仓库、sparse/index 特殊标志、用户暂存改动和文件 filter 属性（含 LFS）。ignored 文件不进入快照；已有跟踪文件即使后来 ignored 仍受 Git 跟踪。当前项目中被忽略的 Profile 若不在目标快照，预检查可能拒绝回退，保持 fail closed，需用户先处理配置位置/缺失。没有单独的“返回原开发分支”按钮；关闭同步会保留当前应用分支，已有原分支指针仍保留，可在处理当前修改后通过 Git 手动切换。
+6. 还未独立覆盖 Git 缺失/unsafe ownership/元数据损坏、Windows 文件锁/大小写/符号链接/极长路径的全部故障矩阵，也未做多 worktree 并行长时间压力测试。已有真实 common-dir 互斥用例不等于穷尽外部竞态。
+7. 1,000 轮与 10,000 entry 是单次指定样本（8,000 条为 metadata），没有测量 5,000 轮纯问答或无限深分叉。performance.json 记录本机时间和内存，是样本值，不是 P50/P95。空闲 Host 约 210–220 MiB/个；上限 4，运行中的任务不被为满足上限而中断。
+8. 聊天区只发送/显示最近 300 条消息，旧记录可从树预览；当前没有独立的历史分页滚动。文件超过 2 MiB、二进制或不适合 UTF-8 的文件只读。终端 scrollback 与推送缓冲有界，关闭终端后不恢复旧 shell 进程。
+9. SQLite 启动备份和迁移实现存在，但未执行全部损坏数据库/迁移失败故障注入；没有自动扫描磁盘恢复丢失索引的完整向导，可通过导入原生会话建立索引。未做长期 watcher/订阅增长曲线测试。
+10. 安装测试验证的是本机中文账户下当前非提权 token，并非全新 Windows 虚拟机或新建独立标准账户。CI 文件已提供，未宣称远程 GitHub Actions 已执行。输入法组合态有代码保护，未进行真实中文 IME 人工键入验收。
+
+SIGKILL 验证进程强制退出后的恢复，不等价于断电、磁盘损坏或整机崩溃验证；这些环境仍未测试。
+
+这些限制仍属于首版验收边界，没有用静态页面、模拟 Agent 循环、放开权限、仅开发启动或跳过安装来代替相应验证。

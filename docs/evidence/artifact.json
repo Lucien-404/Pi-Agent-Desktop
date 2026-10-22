@@ -1,0 +1,12 @@
+{
+  "generatedAt": "2026-10-22T17:40:14.6079106+08:00",
+  "path": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.0.exe",
+  "bytes": 132498522,
+  "sha256": "e154da4a65ccbb3bb4d9b98f28532cb798c4784fcf20af3cb38339754e558cc7",
+  "signature": "NotSigned",
+  "pi": "1.2.0",
+  "electron": "42.11.18",
+  "architecture": "x64",
+  "asar": false,
+  "npmLockSha256": "d45b7ed93d1268cdcc5ac6d8cdea34dc9671fba691966e05b69a60ab14586435"
+}

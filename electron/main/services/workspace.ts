@@ -1,0 +1,1349 @@
+import { dialog } from "electron";
+import { existsSync } from "node:fs";
+import {
+  stat,
+  realpath,
+  mkdir,
+  readFile,
+  writeFile,
+  rename,
+  copyFile,
+} from "node:fs/promises";
+import { homedir } from "node:os";
+import { join, resolve, relative, isAbsolute } from "node:path";
+import { randomUUID } from "node:crypto";
+import { promisify } from "node:util";
+import { execFile } from "node:child_process";
+import { Storage } from "./storage";
+import { Coordinator, canonicalPath } from "./coordinator";
+import { HostClient } from "./host";
+import { Terminals } from "./terminals";
+import {
+  FileWatchers,
+  readProjectFile,
+  saveProjectFile,
+  listFiles,
+  safePath,
+  hash,
+} from "./files";
+import {
+  AppError,
+  type DesktopEvent,
+  type DesktopRequest,
+  type Conversation,
+  type Snapshot,
+  type Checkpoint,
+  type Entry,
+  type RawNode,
+  type Journal,
+  type ProfileItem,
+  type Resources,
+} from "../../../packages/contracts";
+import { branchProfile } from "../../../packages/contracts";
+import {
+  enableGit,
+  checkpointGit,
+  switchFiles,
+  rollbackFiles,
+  diskRevision,
+  previewDiff,
+  inspectGit,
+  diffFiles,
+  git,
+  verifyOid,
+  type GitState,
+} from "../../../packages/git-checkpoints";
+
+const entries = (tree: RawNode[]): Entry[] =>
+  tree.flatMap((n) => [n.entry, ...entries(n.children)]);
+type Catalog = { profiles: ProfileItem[]; resources: Resources };
+export class Workspace {
+  readonly coordinator = new Coordinator();
+  readonly terminals: Terminals;
+  private watchers = new FileWatchers();
+  private hosts = new Map<string, HostClient>();
+  private opening = new Map<string, Promise<HostClient>>();
+  private closing = false;
+  readonly agentDir =
+    process.env.PI_DESKTOP_AGENT_DIR || join(homedir(), ".pi", "agent");
+  readonly offline = process.env.PI_DESKTOP_OFFLINE === "1";
+  private runs = new Map<string, Promise<void>>();
+  private requests = new Map<string, Promise<unknown>>();
+  constructor(
+    readonly store: Storage,
+    private emit: (event: DesktopEvent) => void,
+  ) {
+    this.terminals = new Terminals(emit);
+  }
+  get runningCount() {
+    return this.runs.size;
+  }
+  private assertWrite(projectId: string) {
+    if (this.closing) throw new Error("应用正在退出");
+    const journal = this.store
+      .journals()
+      .find(
+        (j) => j.projectId === projectId && !this.runs.has(j.conversationId),
+      );
+    if (journal)
+      throw new AppError(
+        "RECOVERY_REQUIRED",
+        "存在未完成操作，请先打开恢复中心处理。",
+        journal.id,
+      );
+  }
+  private assertClean(projectId: string) {
+    const buffers = this.store.settings<Record<string, string>>(
+      "buffers:" + projectId,
+    );
+    if (Object.keys(buffers).length)
+      throw new AppError(
+        "UNSAVED_BUFFERS",
+        "存在未保存文件，请先保存或明确放弃草稿。",
+      );
+    if (this.terminals.active(projectId))
+      throw new AppError(
+        "PROJECT_BUSY",
+        "终端命令状态未知，请先关闭此项目终端再切换文件版本。",
+      );
+  }
+  private state(projectId: string) {
+    return this.store.settings<GitState>("git:" + projectId);
+  }
+  private saveState(projectId: string, state: GitState) {
+    this.store.saveSettings("git:" + projectId, state);
+  }
+  private async catalog(projectId: string): Promise<Catalog> {
+    const project = this.store.project(projectId);
+    const host = new HostClient(
+      "catalog",
+      projectId,
+      () => {},
+      () => {},
+    );
+    try {
+      return await host.call<Catalog>("catalog", {
+        cwd: project.path,
+        agentDir: this.agentDir,
+        trusted: project.trusted,
+      });
+    } finally {
+      await host.close();
+    }
+  }
+  private async getHost(
+    id: string,
+    overrides: Record<string, unknown> = {},
+  ): Promise<HostClient> {
+    const existing = this.hosts.get(id);
+    if (existing) return existing;
+    const pending = this.opening.get(id);
+    if (pending) return pending;
+    const promise = (async () => {
+      const c = this.store.conversation(id),
+        p = this.store.project(c.projectId);
+      if (!(await stat(p.path)).isDirectory())
+        throw new Error("项目目录失效，请重新定位");
+      const host = new HostClient(
+        id,
+        c.projectId,
+        (event) => {
+          if (event.type === "snapshot") {
+            const snapshot = event.payload as Snapshot;
+            host.snapshot = snapshot;
+            if (this.runs.has(id) && snapshot.state === "idle")
+              event = { ...event, payload: { ...snapshot, state: "running" } };
+          }
+          this.emit(event);
+        },
+        () => {
+          if (this.hosts.get(id) === host) this.hosts.delete(id);
+        },
+      );
+      try {
+        const epoch =
+          (this.store.settings<{ epoch?: number }>("host-epoch:" + id).epoch ??
+            0) + 1;
+        this.store.saveSettings("host-epoch:" + id, { epoch });
+        const sessionFile =
+          c.sessionFile && existsSync(c.sessionFile)
+            ? c.sessionFile
+            : undefined;
+        const snapshot = await host.initialize({
+          initialRevision: epoch * 1_000_000_000,
+          allowCwdOverride: c.boundCwd === p.path,
+          cwd: p.path,
+          agentDir: this.agentDir,
+          dataDir: this.store.directory,
+          sessionFile,
+          profile: c.imported ? null : c.profile,
+          overrideProfile: !sessionFile || c.imported === true,
+          trusted: p.trusted,
+          offline: this.offline,
+          ...overrides,
+        });
+        this.store.saveConversation({
+          ...c,
+          sessionFile: snapshot.sessionFile,
+          sessionId: snapshot.sessionId,
+          profile: snapshot.profile,
+          imported: false,
+        });
+        this.hosts.set(id, host);
+        this.emit({
+          protocolVersion: 1,
+          type: "snapshot",
+          conversationId: id,
+          projectId: c.projectId,
+          payload: snapshot,
+        });
+        this.watchers.ensure(p.id, p.path, (filename) =>
+          this.emit({
+            protocolVersion: 1,
+            type: "fileChanged",
+            projectId: p.id,
+            payload: { path: filename },
+          }),
+        );
+        for (const [otherId, other] of this.hosts) {
+          if (this.hosts.size <= 4) break;
+          if (
+            otherId !== id &&
+            !this.runs.has(otherId) &&
+            other.snapshot?.state === "idle"
+          ) {
+            this.hosts.delete(otherId);
+            await other.close();
+          }
+        }
+        return host;
+      } catch (e) {
+        await host.close();
+        throw e;
+      }
+    })();
+    this.opening.set(id, promise);
+    try {
+      return await promise;
+    } finally {
+      this.opening.delete(id);
+    }
+  }
+  private async closeHost(id: string) {
+    const host = this.hosts.get(id);
+    this.hosts.delete(id);
+    await host?.close();
+  }
+  private async checkpoint(
+    id: string,
+    phase: Checkpoint["phase"],
+    anchor?: string | null,
+    oid?: string,
+  ) {
+    const c = this.store.conversation(id),
+      state = this.state(c.projectId);
+    if (!state.enabled) return;
+    const host = await this.getHost(id);
+    const pointOid = oid ?? (await checkpointGit(state));
+    state.head = pointOid;
+    this.saveState(c.projectId, state);
+    const snapshot = await host.refresh();
+    const point: Checkpoint = {
+      version: 1,
+      id: randomUUID(),
+      anchor: anchor === undefined ? snapshot.leafId : anchor,
+      phase,
+      oid: pointOid,
+      branch: state.branch!,
+      complete: phase !== "interrupted",
+      conversationId: id,
+    };
+    host.snapshot = await host.call<Snapshot>("append", {
+      type: "pi-desktop-git-point",
+      data: point,
+    });
+    return point;
+  }
+  private point(snapshot: Snapshot, entryId: string, before: boolean) {
+    const all = entries(snapshot.tree);
+    const byId = new Map(all.map((e) => [e.id, e]));
+    let entry = byId.get(entryId);
+    if (!entry) throw new AppError("CHECKPOINT_MISSING", "节点不存在");
+    if (before) {
+      const match = snapshot.checkpoints.findLast(
+        (p) => p.anchor === entryId && p.phase === "before",
+      );
+      if (match) return match;
+      entry = entry.parentId ? byId.get(entry.parentId) : undefined;
+    }
+    for (let attempts = 0; attempts < 100 && entry; attempts++) {
+      if (
+        entry.type === "custom" &&
+        entry.customType === "pi-desktop-git-point"
+      ) {
+        const point = entry.data as Checkpoint;
+        if (point.complete) return point;
+      }
+      const point = snapshot.checkpoints.findLast(
+        (p) => p.anchor === entry!.id && p.complete && p.phase !== "before",
+      );
+      if (point) return point;
+      if (
+        ["message", "compaction", "branch_summary", "custom_message"].includes(
+          entry.type,
+        )
+      )
+        break;
+      entry = entry.parentId ? byId.get(entry.parentId) : undefined;
+    }
+    if (before && !entry) {
+      const initial = snapshot.checkpoints.find(
+        (p) => p.phase === "initial" && p.anchor === null,
+      );
+      if (initial) return initial;
+    }
+    throw new AppError(
+      "CHECKPOINT_MISSING",
+      "该位置没有可验证的文件检查点，不能推测启用同步前的文件版本。",
+    );
+  }
+  private revision(snapshot: Snapshot, expected: unknown) {
+    if (expected !== undefined && snapshot.revision !== expected)
+      throw new AppError("STALE_REVISION", "对话已变化，请刷新后重试");
+  }
+  private async replaceProfile(
+    id: string,
+    name: string | null,
+    expected: unknown,
+  ) {
+    const c = this.store.conversation(id),
+      p = this.store.project(c.projectId);
+    this.assertWrite(p.id);
+    return this.coordinator.run(p.path, "切换 Agent", async () => {
+      const host = await this.getHost(id);
+      const source = await host.refresh();
+      this.revision(source, expected);
+      const catalog = await this.catalog(p.id);
+      if (
+        name &&
+        !catalog.profiles.some((a) => a.name === name && !a.errors.length)
+      )
+        throw new AppError("PROFILE_INVALID", "Agent 缺失或非法");
+      const journal: Journal = {
+        id: randomUUID(),
+        projectId: p.id,
+        conversationId: id,
+        type: "profile",
+        phase: "created",
+        payload: {
+          sourceLeaf: source.leafId,
+          sourceProfile: source.profile,
+          targetProfile: name,
+          sourceFile: source.sessionFile,
+          sourceModel: source.model,
+          sourceThinking: source.thinking,
+        },
+      };
+      this.store.journal(journal);
+      await this.closeHost(id);
+      try {
+        const next = await this.getHost(id, {
+          overrideProfile: true,
+          profile: name,
+          model: source.model,
+          thinking: source.thinking,
+        });
+        const result = await next.refresh();
+        if (result.profile !== name)
+          throw new AppError("PROFILE_INVALID", "生效身份与目标不一致");
+        this.store.saveConversation({
+          ...this.store.conversation(id),
+          profile: name,
+        });
+        journal.phase = "completed";
+        this.store.journal(journal);
+        return result;
+      } catch (e) {
+        await this.closeHost(id);
+        try {
+          await this.getHost(id, {
+            leafOverride: source.leafId,
+            overrideProfile: true,
+            profile: source.profile,
+            model: source.model,
+            thinking: source.thinking,
+          });
+          journal.phase = "rolled_back";
+        } catch (rollback) {
+          journal.phase = "recovery_required";
+          journal.error = String(rollback);
+        }
+        this.store.journal(journal);
+        throw e;
+      }
+    });
+  }
+  private async navigate(
+    id: string,
+    entryId: string,
+    expected: unknown,
+    disk?: string,
+    before = false,
+  ) {
+    const c = this.store.conversation(id),
+      p = this.store.project(c.projectId);
+    this.assertWrite(p.id);
+    return this.coordinator.run(p.path, "切换对话位置", async () => {
+      const host = await this.getHost(id);
+      const source = await host.refresh();
+      this.revision(source, expected);
+      if (source.state !== "idle")
+        throw new AppError("SESSION_BUSY", "会话还未结束");
+      const state = this.state(p.id);
+      let point: Checkpoint | undefined;
+      if (state.enabled) {
+        this.assertClean(p.id);
+        if (!disk)
+          throw new AppError(
+            "RESTORE_CONFLICT",
+            "Git 同步已启用，请先预览文件恢复",
+          );
+        if ((await diskRevision(p.path)) !== disk)
+          throw new AppError(
+            "RESTORE_CONFLICT",
+            "预览后文件发生变化，请重新预览",
+          );
+        point = this.point(source, entryId, before);
+      }
+      const all = entries(source.tree),
+        byId = new Map(all.map((e) => [e.id, e]));
+      const target = byId.get(entryId);
+      if (!target) throw new Error("节点不存在");
+      const path: Entry[] = [];
+      let node: Entry | undefined =
+        before && target.message?.role === "user"
+          ? target.parentId
+            ? byId.get(target.parentId)
+            : undefined
+          : target;
+      while (node) {
+        path.unshift(node);
+        node = node.parentId ? byId.get(node.parentId) : undefined;
+      }
+      const targetProfile = branchProfile(path);
+      const catalog = await this.catalog(p.id);
+      let snapshotProfileValid = false;
+      if (targetProfile && point) {
+        const boundary = path.findLast(
+          (e) => e.type === "custom" && e.customType === "agent-profile-state",
+        );
+        const file = (
+          boundary?.data as { profile?: { filePath?: string } } | undefined
+        )?.profile?.filePath;
+        if (file) {
+          const rel = relative(p.path, file);
+          if (!isAbsolute(rel) && !rel.startsWith("..")) {
+            await verifyOid(p.path, point.oid);
+            const content = await git(p.path, [
+              "show",
+              `${point.oid}:${rel.replace(/\\/g, "/")}`,
+            ]);
+            const validator = new HostClient(
+              "validation",
+              p.id,
+              () => {},
+              () => {},
+            );
+            try {
+              const result = await validator.call<{
+                profile?: { name: string };
+                errors: string[];
+              }>("profile.validate", { content, path: file });
+              if (
+                result.errors.length ||
+                result.profile?.name !== targetProfile
+              )
+                throw new AppError(
+                  "PROFILE_INVALID",
+                  "目标快照中的 Agent 配置非法：" + result.errors.join("；"),
+                );
+              snapshotProfileValid = true;
+            } finally {
+              await validator.close();
+            }
+          }
+        }
+      }
+      if (
+        targetProfile &&
+        !snapshotProfileValid &&
+        !catalog.profiles.some(
+          (a) => a.name === targetProfile && !a.errors.length,
+        )
+      )
+        throw new AppError("PROFILE_INVALID", "目标分支 Agent 配置缺失或非法");
+      const journal: Journal = {
+        id: randomUUID(),
+        projectId: p.id,
+        conversationId: id,
+        type: "restore",
+        phase: "validated",
+        payload: {
+          sourceLeaf: source.leafId,
+          sourceFile: source.sessionFile,
+          sourceProfile: source.profile,
+          sourceState: state,
+          targetEntry: entryId,
+          targetOid: point?.oid,
+          sourceModel: source.model,
+          sourceThinking: source.thinking,
+        },
+      };
+      this.store.journal(journal);
+      let current = state;
+      try {
+        if (state.enabled) {
+          const backup = await checkpointGit(state);
+          state.head = backup;
+          this.saveState(p.id, state);
+          journal.payload.sourceState = { ...state };
+          journal.payload.backupOid = backup;
+          journal.phase = "backup_durable";
+          this.store.journal(journal);
+          this.inject("backup_durable");
+          current = await switchFiles(state, point!.oid);
+          this.saveState(p.id, current);
+          journal.phase = "files_switched";
+          this.store.journal(journal);
+          this.inject("files_switched");
+        }
+        const navigation = await host.call<{
+          cancelled: boolean;
+          editorText?: string;
+          snapshot: Snapshot;
+        }>("navigate", { entryId });
+        if (navigation.cancelled)
+          throw new AppError("OPERATION_CANCELLED", "扩展取消了导航");
+        journal.phase = "session_switched";
+        this.store.journal(journal);
+        this.inject("session_switched");
+        await this.closeHost(id);
+        const fresh = await this.getHost(id, {
+          model: source.model,
+          thinking: source.thinking,
+        });
+        if ((await fresh.refresh()).profile !== targetProfile)
+          throw new AppError("PROFILE_INVALID", "目标 Profile 恢复失败");
+        if (current.enabled) {
+          await this.checkpoint(id, "after", undefined, point!.oid);
+        }
+        await fresh.call("append", {
+          type: "pi-desktop-operation",
+          data: { version: 1, operationId: journal.id, status: "committed" },
+        });
+        journal.phase = "metadata_committed";
+        this.store.journal(journal);
+        this.inject("metadata_committed");
+        journal.phase = "completed";
+        this.store.journal(journal);
+        if (current.enabled)
+          this.store.saveSettings("active-files:" + p.id, {
+            conversationId: id,
+          });
+        return {
+          snapshot: await fresh.refresh(),
+          editorText: navigation.editorText,
+        };
+      } catch (e) {
+        journal.error = String(e);
+        journal.phase = "compensating";
+        this.store.journal(journal);
+        try {
+          await this.closeHost(id);
+          if (state.enabled) {
+            await rollbackFiles(current, state);
+            this.saveState(p.id, state);
+          }
+          await this.getHost(id, {
+            leafOverride: source.leafId,
+            overrideProfile: true,
+            profile: source.profile,
+            model: source.model,
+            thinking: source.thinking,
+          });
+          journal.phase = "rolled_back";
+        } catch (rollback) {
+          journal.phase = "recovery_required";
+          journal.error += "\n补偿失败：" + String(rollback);
+        }
+        this.store.journal(journal);
+        throw e;
+      }
+    });
+  }
+  private inject(phase: string) {
+    if (this.offline && process.env.PI_DESKTOP_FAIL_PHASE === phase)
+      throw new Error("TEST_FAILURE_" + phase);
+    if (this.offline && process.env.PI_DESKTOP_CRASH_PHASE === phase)
+      process.kill(process.pid, "SIGKILL");
+  }
+  invoke(request: DesktopRequest): Promise<unknown> {
+    const existing = this.requests.get(request.requestId);
+    if (existing) return existing;
+    const persisted = this.store.settings<
+      Record<
+        string,
+        {
+          method: string;
+          conversationId?: string;
+          result?: unknown;
+          editorText?: string;
+        }
+      >
+    >("request-results");
+    const receipt = persisted[request.requestId];
+    if (receipt) {
+      if (receipt.method !== request.method)
+        return Promise.reject(
+          new AppError("STALE_REVISION", "请求编号已用于其他操作"),
+        );
+      if (receipt.conversationId)
+        return this.getHost(receipt.conversationId).then(async (host) => {
+          const snapshot = await host.refresh();
+          return receipt.method === "conversations.create"
+            ? {
+                conversation: this.store.conversation(receipt.conversationId!),
+                snapshot,
+              }
+            : receipt.method === "git.restore"
+              ? { snapshot, editorText: receipt.editorText }
+              : snapshot;
+        });
+      return Promise.resolve(receipt.result);
+    }
+    const promise = this.dispatch(request).then((result) => {
+      if (
+        [
+          "chat.send",
+          "tree.fork",
+          "git.restore",
+          "profiles.activate",
+          "conversations.create",
+        ].includes(request.method)
+      ) {
+        const record: {
+          method: string;
+          conversationId?: string;
+          result?: unknown;
+          editorText?: string;
+        } = { method: request.method };
+        if (request.method === "conversations.create")
+          record.conversationId = (
+            result as { conversation: Conversation }
+          ).conversation.id;
+        else if (
+          request.method === "profiles.activate" ||
+          request.method === "git.restore"
+        ) {
+          record.conversationId = String(request.params.conversationId);
+          record.editorText = (result as { editorText?: string }).editorText;
+        } else record.result = result;
+        const latest = this.store.settings<typeof persisted>("request-results");
+        latest[request.requestId] = record;
+        const keys = Object.keys(latest);
+        for (const old of keys.slice(0, -200)) delete latest[old];
+        this.store.saveSettings("request-results", latest);
+      }
+      return result;
+    });
+    this.requests.set(request.requestId, promise);
+    void promise
+      .finally(() => this.requests.delete(request.requestId))
+      .catch(() => {});
+    return promise;
+  }
+  private async dispatch(request: DesktopRequest): Promise<unknown> {
+    const p = request.params;
+    const id = String(p.conversationId ?? "");
+    const projectId = String(p.projectId ?? "");
+    switch (request.method) {
+      case "runtime.inspect":
+        return {
+          pi: "1.2.0",
+          node: process.versions.node,
+          electron: process.versions.electron,
+          offline: this.offline,
+          agentDir: this.agentDir,
+          git: await promisify(execFile)("git", ["--version"], {
+            windowsHide: true,
+          })
+            .then((r) => r.stdout.trim())
+            .catch((e) => String(e)),
+          externalRuntime: "仅启用已验证的应用自带 Pi 1.2.0",
+        };
+      case "projects.choose": {
+        const result = await dialog.showOpenDialog({
+          properties: ["openDirectory"],
+        });
+        if (result.canceled) return null;
+        return this.addProject(result.filePaths[0], false);
+      }
+      case "projects.add":
+        return this.addProject(String(p.path), p.trusted === true);
+      case "projects.list":
+        return this.store.projects().map((project) => ({
+          ...project,
+          missing: !existsSync(project.path),
+        }));
+      case "projects.update": {
+        const project = this.store.project(projectId);
+        this.assertWrite(projectId);
+        if (p.remove) {
+          if (
+            this.store.conversations(projectId).some((c) => this.runs.has(c.id))
+          )
+            throw new AppError("PROJECT_BUSY", "请先停止项目任务");
+          if (existsSync(project.path) && this.coordinator.busy(project.path))
+            throw new AppError("PROJECT_BUSY", "项目任务尚未结束");
+          for (const c of this.store.conversations(projectId))
+            await this.closeHost(c.id);
+          this.watchers.remove(projectId);
+          this.store.db
+            .prepare("DELETE FROM operation_journal WHERE project_id=?")
+            .run(projectId);
+          this.store.db
+            .prepare("DELETE FROM conversations WHERE project_id=?")
+            .run(projectId);
+          this.store.db
+            .prepare("DELETE FROM projects WHERE id=?")
+            .run(projectId);
+          return true;
+        }
+        this.store.saveProject({
+          ...project,
+          name: typeof p.name === "string" ? p.name : project.name,
+          trusted: typeof p.trusted === "boolean" ? p.trusted : project.trusted,
+        });
+        return true;
+      }
+      case "projects.relocate": {
+        const project = this.store.project(projectId);
+        this.assertWrite(projectId);
+        this.assertClean(projectId);
+        if (
+          this.store.conversations(projectId).some((c) => this.runs.has(c.id))
+        )
+          throw new AppError("PROJECT_BUSY", "请先停止项目任务");
+        let target = typeof p.path === "string" ? p.path : undefined;
+        if (!target) {
+          const result = await dialog.showOpenDialog({
+            properties: ["openDirectory"],
+            title: "重新定位项目目录",
+          });
+          if (result.canceled) return false;
+          target = result.filePaths[0];
+        }
+        const path = await realpath(target);
+        if (!(await stat(path)).isDirectory()) throw new Error("请选择目录");
+        if (
+          this.store
+            .projects()
+            .some(
+              (p) =>
+                p.id !== projectId &&
+                existsSync(p.path) &&
+                canonicalPath(p.path) === canonicalPath(path),
+            )
+        )
+          throw new Error("目标目录已经属于其他项目");
+        return this.coordinator.run(path, "重新定位项目", async () => {
+          for (const c of this.store.conversations(projectId))
+            await this.closeHost(c.id);
+          this.watchers.remove(projectId);
+          this.store.saveProject({ ...project, path, trusted: false });
+          this.saveState(projectId, {
+            ...this.state(projectId),
+            enabled: false,
+          });
+          return true;
+        });
+      }
+      case "conversations.bindCwd": {
+        const c = this.store.conversation(id),
+          project = this.store.project(c.projectId);
+        this.assertWrite(project.id);
+        return this.coordinator.run(
+          project.path,
+          "显式绑定工作目录",
+          async () => {
+            await this.closeHost(id);
+            this.store.saveConversation({ ...c, boundCwd: project.path });
+            const host = await this.getHost(id);
+            return host.refresh();
+          },
+        );
+      }
+      case "conversations.list":
+        return this.store.conversations(projectId);
+      case "conversations.create": {
+        const project = this.store.project(projectId);
+        this.assertWrite(projectId);
+        return this.coordinator.run(project.path, "新建对话", async () => {
+          const c: Conversation = {
+            id: randomUUID(),
+            projectId,
+            title: typeof p.title === "string" ? p.title : "新对话",
+            profile: typeof p.profile === "string" ? p.profile : null,
+            archived: false,
+            draft: "",
+            updatedAt: Date.now(),
+          };
+          this.store.saveConversation(c);
+          const host = await this.getHost(c.id);
+          if (this.state(projectId).enabled) {
+            await this.checkpoint(c.id, "initial", null);
+            this.store.saveSettings("active-files:" + projectId, {
+              conversationId: c.id,
+            });
+          }
+          return {
+            conversation: this.store.conversation(c.id),
+            snapshot: await host.refresh(),
+          };
+        });
+      }
+      case "conversations.open":
+      case "host.snapshot": {
+        const host = await this.getHost(id);
+        const snapshot = await host.refresh();
+        return this.runs.has(id) && snapshot.state === "idle"
+          ? { ...snapshot, state: "running" }
+          : snapshot;
+      }
+      case "conversations.update": {
+        const c = this.store.conversation(id);
+        this.store.saveConversation({
+          ...c,
+          title: typeof p.title === "string" ? p.title : c.title,
+          archived: typeof p.archived === "boolean" ? p.archived : c.archived,
+          draft: typeof p.draft === "string" ? p.draft : c.draft,
+          updatedAt: Date.now(),
+        });
+        return true;
+      }
+      case "conversations.import": {
+        const result = await dialog.showOpenDialog({
+          properties: ["openFile"],
+          filters: [{ name: "Pi Session", extensions: ["jsonl"] }],
+        });
+        if (result.canceled) return null;
+        const text = await readFile(result.filePaths[0], "utf8");
+        const header = JSON.parse(text.split("\n")[0]) as {
+          type: string;
+          cwd: string;
+          id: string;
+        };
+        if (
+          header.type !== "session" ||
+          canonicalPath(header.cwd) !==
+            canonicalPath(this.store.project(projectId).path)
+        )
+          throw new Error("会话 cwd 不属于当前项目");
+        const importedPath = join(
+          this.store.directory,
+          "sessions",
+          "import-" + randomUUID() + ".jsonl",
+        );
+        await mkdir(join(this.store.directory, "sessions"), {
+          recursive: true,
+        });
+        await copyFile(result.filePaths[0], importedPath);
+        const c: Conversation = {
+          id: randomUUID(),
+          projectId,
+          title: "导入会话",
+          imported: true,
+          sessionFile: importedPath,
+          sessionId: header.id,
+          archived: false,
+          draft: "",
+          profile: null,
+          updatedAt: Date.now(),
+        };
+        this.store.saveConversation(c);
+        return c;
+      }
+      case "chat.send": {
+        const c = this.store.conversation(id),
+          project = this.store.project(c.projectId);
+        this.assertWrite(c.projectId);
+        const release = this.coordinator.acquire(
+          project.path,
+          "Pi 正在执行任务",
+        );
+        try {
+          const host = await this.getHost(id),
+            source = await host.refresh();
+          this.revision(source, p.expectedRevision);
+          if (source.state !== "idle")
+            throw new AppError("SESSION_BUSY", "请等待当前任务结束");
+          const state = this.state(c.projectId);
+          if (state.enabled) {
+            this.assertClean(c.projectId);
+            const last = this.store.settings<{ conversationId?: string }>(
+              "active-files:" + c.projectId,
+            );
+            if (last.conversationId && last.conversationId !== id)
+              throw new AppError(
+                "RESTORE_CONFLICT",
+                "请在树中预览并激活本对话的最后文件检查点，再继续发送。",
+              );
+          }
+          const before = await this.checkpoint(id, "before", source.leafId);
+          const journal: Journal = {
+            id: randomUUID(),
+            projectId: c.projectId,
+            conversationId: id,
+            type: "run",
+            phase: "running",
+            payload: {
+              sourceLeaf: source.leafId,
+              sourceProfile: source.profile,
+              sourceFile: source.sessionFile,
+              sourceState: this.state(c.projectId),
+              beforeOid: before?.oid,
+            },
+          };
+          this.store.journal(journal);
+          const run = (async () => {
+            try {
+              await host.call("send", { text: String(p.text) }, 24 * 3600000);
+              const after = await host.refresh();
+              const users = entries(after.tree).filter(
+                (e) => e.message?.role === "user",
+              );
+              const user = users.findLast(
+                (e) => !entries(source.tree).some((old) => old.id === e.id),
+              );
+              if (before && user)
+                await this.checkpoint(id, "before", user.id, before.oid);
+              await this.checkpoint(
+                id,
+                after.messages.findLast((m) => m.role === "assistant")
+                  ?.stopReason === "aborted"
+                  ? "interrupted"
+                  : "after",
+              );
+              journal.phase = "completed";
+              this.store.saveConversation({
+                ...this.store.conversation(id),
+                draft: "",
+                updatedAt: Date.now(),
+                profile: after.profile,
+                title:
+                  c.title === "新对话" ? String(p.text).slice(0, 45) : c.title,
+                searchText: ((c.searchText || "") + " " + String(p.text)).slice(
+                  -8000,
+                ),
+              });
+              this.store.saveSettings("active-files:" + c.projectId, {
+                conversationId: id,
+              });
+            } catch (e) {
+              journal.phase = "recovery_required";
+              journal.error = String(e);
+              this.emit({
+                protocolVersion: 1,
+                type: "error",
+                conversationId: id,
+                payload: {
+                  code: "RECOVERY_REQUIRED",
+                  message: String(e),
+                  operationId: journal.id,
+                  retryable: true,
+                },
+              });
+            } finally {
+              this.store.journal(journal);
+              this.runs.delete(id);
+              release();
+              if (this.hosts.has(id))
+                this.emit({
+                  protocolVersion: 1,
+                  type: "snapshot",
+                  conversationId: id,
+                  payload: await host.refresh().catch(() => host.snapshot),
+                });
+            }
+          })();
+          this.runs.set(id, run);
+          return { operationId: journal.id, accepted: true };
+        } catch (e) {
+          release();
+          throw e;
+        }
+      }
+      case "chat.abort": {
+        const host = await this.getHost(id);
+        await host.call("abort");
+        await this.runs.get(id);
+        return host.refresh();
+      }
+      case "options.set": {
+        const c = this.store.conversation(id);
+        this.assertWrite(c.projectId);
+        return this.coordinator.run(
+          this.store.project(c.projectId).path,
+          "设置运行选项",
+          async () => {
+            const host = await this.getHost(id);
+            return host.call("options", {
+              model: p.model
+                ? { provider: p.provider, id: p.model }
+                : undefined,
+              thinking: p.thinking,
+            });
+          },
+        );
+      }
+      case "tree.navigate":
+        return this.navigate(
+          id,
+          String(p.entryId),
+          p.expectedRevision,
+          undefined,
+          p.before === true,
+        );
+      case "tree.fork": {
+        const c = this.store.conversation(id);
+        this.assertWrite(c.projectId);
+        return this.coordinator.run(
+          this.store.project(c.projectId).path,
+          "派生会话",
+          async () => {
+            const host = await this.getHost(id);
+            this.revision(await host.refresh(), p.expectedRevision);
+            const result = await host.call<{
+              cancelled: boolean;
+              snapshot: Snapshot;
+            }>("fork", { entryId: p.entryId });
+            if (result.cancelled) throw new Error("派生被取消");
+            await this.closeHost(id);
+            const child: Conversation = {
+              ...c,
+              id: randomUUID(),
+              title: c.title + " · 分支",
+              sessionFile: result.snapshot.sessionFile,
+              sessionId: result.snapshot.sessionId,
+              profile: result.snapshot.profile,
+              draft: "",
+              parentId: id,
+              updatedAt: Date.now(),
+            };
+            this.store.saveConversation(child);
+            return child;
+          },
+        );
+      }
+      case "tree.label": {
+        const c = this.store.conversation(id);
+        this.assertWrite(c.projectId);
+        return this.coordinator.run(
+          this.store.project(c.projectId).path,
+          "设置标签",
+          async () => {
+            const h = await this.getHost(id);
+            return h.call("label", { entryId: p.entryId, label: p.label });
+          },
+        );
+      }
+      case "profiles.list":
+        return this.catalog(projectId);
+      case "profiles.activate":
+        return this.replaceProfile(
+          id,
+          p.name as string | null,
+          p.expectedRevision,
+        );
+      case "profiles.save": {
+        const project = this.store.project(projectId);
+        this.assertWrite(projectId);
+        return this.coordinator.run(
+          project.path,
+          "保存 Agent 配置",
+          async () => {
+            const scope =
+              p.scope === "user"
+                ? join(this.agentDir, "profiles")
+                : join(project.path, ".pi/profiles");
+            await mkdir(scope, { recursive: true });
+            const name = String(p.path);
+            let path: string;
+            if (resolve(name) === name) {
+              const catalog = await this.catalog(projectId);
+              if (!catalog.profiles.some((a) => a.filePath === name))
+                throw new AppError(
+                  "CAPABILITY_DENIED",
+                  "只能保存发现的配置文件",
+                );
+              path = name;
+            } else {
+              if (!/^[\w\u4e00-\u9fff.-]+\.md$/.test(name))
+                throw new Error("配置文件名非法");
+              path = join(scope, name);
+            }
+            const previous = existsSync(path) ? hash(await readFile(path)) : "";
+            if (previous !== (p.expectedVersion ?? ""))
+              throw new AppError("FILE_CHANGED", "配置被外部修改，请重新读取");
+            const temporary = path + "." + randomUUID() + ".tmp";
+            await writeFile(temporary, String(p.content), { flag: "wx" });
+            await rename(temporary, path);
+            return this.catalog(projectId);
+          },
+        );
+      }
+      case "files.list":
+        return listFiles(this.store.project(projectId).path, String(p.path));
+      case "files.read": {
+        const project = this.store.project(projectId);
+        this.watchers.ensure(projectId, project.path, (filename) =>
+          this.emit({
+            protocolVersion: 1,
+            type: "fileChanged",
+            projectId,
+            payload: { path: filename },
+          }),
+        );
+        return readProjectFile(project.path, String(p.path));
+      }
+      case "files.save": {
+        const project = this.store.project(projectId);
+        this.assertWrite(projectId);
+        return this.coordinator.run(project.path, "保存文件", async () => {
+          const data = await saveProjectFile(
+            project.path,
+            String(p.path),
+            String(p.content),
+            String(p.expectedVersion),
+            p.bom === true,
+          );
+          const buffers = this.store.settings<Record<string, string>>(
+            "buffers:" + projectId,
+          );
+          delete buffers[String(p.path)];
+          this.store.saveSettings("buffers:" + projectId, buffers);
+          return data;
+        });
+      }
+      case "files.buffer": {
+        const buffers = this.store.settings<Record<string, string>>(
+          "buffers:" + projectId,
+        );
+        if (p.dirty) buffers[String(p.path)] = String(p.content ?? "");
+        else delete buffers[String(p.path)];
+        this.store.saveSettings("buffers:" + projectId, buffers);
+        return true;
+      }
+      case "files.diff": {
+        const project = this.store.project(projectId);
+        await safePath(project.path, String(p.path));
+        return diffFiles(
+          project.path,
+          String(p.path),
+          p.oid as string | undefined,
+          p.otherOid as string | undefined,
+        );
+      }
+      case "terminals.create": {
+        this.assertWrite(projectId);
+        const project = this.store.project(projectId);
+        if (this.coordinator.busy(project.path))
+          throw new AppError(
+            "PROJECT_BUSY",
+            "项目正在执行任务，请稍后创建终端",
+          );
+        return this.terminals.create(projectId, project.path);
+      }
+      case "terminals.write": {
+        const owner = this.terminals.project(String(p.terminalId));
+        if (owner) {
+          this.assertWrite(owner);
+          if (
+            this.coordinator.busy(this.store.project(owner).path) &&
+            p.text !== "\x03"
+          )
+            throw new AppError(
+              "PROJECT_BUSY",
+              "项目正在执行写入或恢复任务，暂不接受终端输入",
+            );
+        }
+        return this.terminals.write(String(p.terminalId), String(p.text));
+      }
+      case "terminals.resize":
+        return this.terminals.resize(
+          String(p.terminalId),
+          Number(p.cols),
+          Number(p.rows),
+        );
+      case "terminals.close":
+        return this.terminals.close(String(p.terminalId));
+      case "git.inspect":
+        return {
+          ...(await inspectGit(this.store.project(projectId).path)),
+          state: this.state(projectId),
+        };
+      case "git.enable": {
+        const c = this.store.conversation(id),
+          project = this.store.project(c.projectId);
+        this.assertWrite(c.projectId);
+        return this.coordinator.run(project.path, "开启 Git 同步", async () => {
+          this.assertClean(c.projectId);
+          const state = await enableGit(project.path, p.initialize === true);
+          this.saveState(c.projectId, state);
+          await this.checkpoint(id, "initial", null, state.head);
+          this.store.saveSettings("active-files:" + c.projectId, {
+            conversationId: id,
+          });
+          return state;
+        });
+      }
+      case "git.disable": {
+        this.assertWrite(projectId);
+        return this.coordinator.run(
+          this.store.project(projectId).path,
+          "关闭同步",
+          async () => {
+            const state = this.state(projectId);
+            this.saveState(projectId, { ...state, enabled: false });
+            return true;
+          },
+        );
+      }
+      case "git.preview": {
+        const c = this.store.conversation(id),
+          state = this.state(c.projectId);
+        if (!state.repo) throw new Error("没有已验证的 Git 检查点仓库");
+        if (
+          canonicalPath(state.repo) !==
+          canonicalPath(this.store.project(c.projectId).path)
+        )
+          throw new Error(
+            "项目已重新定位；旧仓库检查点不能用于当前目录，请重新建立同步起点",
+          );
+        const host = await this.getHost(id),
+          point = this.point(
+            await host.refresh(),
+            String(p.entryId),
+            p.before === true,
+          );
+        return { ...(await previewDiff(state, point.oid)), point };
+      }
+      case "git.restore":
+        return this.navigate(
+          id,
+          String(p.entryId),
+          p.expectedRevision,
+          String(p.diskRevision),
+          p.before === true,
+        );
+      case "recovery.list":
+        return this.store.journals();
+      case "recovery.compensate": {
+        const journal = this.store
+          .journals(true)
+          .find((j) => j.id === p.operationId);
+        if (!journal) throw new Error("恢复操作不存在");
+        if (["completed", "rolled_back"].includes(journal.phase)) return true;
+        const project = this.store.project(journal.projectId);
+        return this.coordinator.run(project.path, "恢复一致状态", async () => {
+          this.assertClean(project.id);
+          await this.closeHost(journal.conversationId);
+          try {
+            const source = journal.payload.sourceState as GitState | undefined;
+            if (source?.enabled) {
+              const current = this.state(project.id);
+              const safety = await checkpointGit(current);
+              current.head = safety;
+              this.saveState(project.id, current);
+              journal.payload.recoveryBackupOid = safety;
+              this.store.journal(journal);
+              const restored = await switchFiles(current, source.head!);
+              this.saveState(project.id, restored);
+            }
+            const recovered = await this.getHost(journal.conversationId, {
+              leafOverride: journal.payload.sourceLeaf,
+              overrideProfile: true,
+              profile: journal.payload.sourceProfile,
+              model: journal.payload.sourceModel,
+              thinking: journal.payload.sourceThinking,
+            });
+            await recovered.call("append", {
+              type: "pi-desktop-operation",
+              data: {
+                version: 1,
+                operationId: journal.id,
+                status: "compensated",
+              },
+            });
+            journal.phase = "rolled_back";
+            this.store.journal(journal);
+            return true;
+          } catch (e) {
+            journal.phase = "recovery_required";
+            journal.error = String(e);
+            this.store.journal(journal);
+            throw e;
+          }
+        });
+      }
+      case "settings.get":
+        return {
+          ...this.store.settings<Record<string, unknown>>(),
+          editorDrafts: Object.fromEntries(
+            this.store
+              .projects()
+              .map((p) => [p.id, this.store.settings("buffers:" + p.id)]),
+          ),
+        };
+      case "settings.save":
+        this.store.saveSettings("app", {
+          ...this.store.settings<Record<string, unknown>>(),
+          ...(p.settings as Record<string, unknown>),
+        });
+        return true;
+      case "ui.respond": {
+        const host = await this.getHost(id);
+        return host.call("respond", { uiId: p.uiId, value: p.value });
+      }
+    }
+  }
+  private async addProject(path: string, trusted: boolean) {
+    const actual = await realpath(path);
+    if (!(await stat(actual)).isDirectory()) throw new Error("请选择目录");
+    const known = this.store
+      .projects()
+      .find((p) => canonicalPath(p.path) === canonicalPath(actual));
+    if (known) return known;
+    const project = {
+      id: randomUUID(),
+      name: actual.split(/[\\/]/).filter(Boolean).at(-1) || actual,
+      path: actual,
+      trusted,
+    };
+    this.store.saveProject(project);
+    return project;
+  }
+  async shutdown() {
+    this.closing = true;
+    await Promise.allSettled(
+      [...this.hosts.values()]
+        .filter((h) => h.snapshot?.state === "running")
+        .map((h) => h.call("abort")),
+    );
+    await Promise.allSettled([...this.runs.values()]);
+    await this.terminals.closeAll();
+    this.watchers.close();
+    await Promise.allSettled([...this.hosts.values()].map((h) => h.close()));
+    this.hosts.clear();
+  }
+}

@@ -1,0 +1,33 @@
+name: Windows verification
+on: [push, pull_request]
+jobs:
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:m0
+      - run: node scripts/adapter.mjs
+      - run: npm run build
+      - run: npm run test:integration
+      - run: npm run test:e2e
+      - run: node scripts/recovery.mjs
+      - run: node scripts/lifecycle.mjs
+      - run: node scripts/performance.mjs
+      - run: npm run package:win
+      - run: node scripts/package-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-delivery
+          path: |
+            release/*.exe
+            docs/evidence/**
+            docs/*.log

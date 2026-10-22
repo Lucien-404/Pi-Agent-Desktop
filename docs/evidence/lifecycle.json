@@ -1,0 +1,15 @@
+{
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi lifecycle WjgA6D",
+  "conversations": 8,
+  "idleHostCap": 4,
+  "observedHosts": 4,
+  "workingSetKB": [
+    216552,
+    217288,
+    219828,
+    217640
+  ],
+  "crashResume": true,
+  "staleRevisionRejected": true,
+  "shutdownHostsAndPtyExited": true
+}

@@ -1,0 +1,25 @@
+# 兼容性验证
+
+2026-10-22 Windows x64；系统 Node 22.23.2、npm 10.9.8、Git 2.55.0.windows.4。本机命令 pi.ps1 解析到 Roaming/npm 下的 Pi 1.2.0。产品和测试使用项目内固定的同版本依赖，未修改全局安装或认证。
+
+固定组合见 package-lock.json：Electron 42.11.18（实际 Node 24.19.0）、Pi SDK/AI/Agent Core/MCP 1.2.0、better-sqlite3 12.11.1、node-pty 1.1.0。
+
+## 已实测
+
+- docs/evidence/m0-sdk.json 和 evidence-m0.log：真实 Pi Agent loop、工具调用和结果、流式事件、失败和重试、取消及 agent_settled；原生 JSONL 持久化；Runtime new/switch/fork；每次替换重新订阅。
+- navigateTree(user) 定位问题前并返回 editorText；navigateTree(assistant) 定位该 entry 之后。fork(position:'at') 包含目标；旧分支保留。
+- select/confirm/input/notify 可以桥接；自定义 TUI 组件、terminal overlays 不可直接在桌面中运行，必须明确报不支持。
+- 迁移 Profile 测试：29 个 MCP/扩展域检查、34 个提示词检查、47 个隔离场景及真实 SDK shared/private、工具配对、压缩、树与后置恶意 hook。
+- 发现 Pi 1.2 的 Provider 接口接收 TranscriptContext，systemPrompt/tools 是 system 消息的增量，不再直接位于 context 顶层。通过公开 getCurrentSystemPrompt/getCurrentTools/normalizeContext 适配，保留请求末端过滤与独立执行门控。
+- noExtensions/noSkills + 内存 SettingsManager + 显式 additional paths 避免默认资源导入。副作用模块、定时器、命令未加载；MCP 仅使用预先筛选配置并通过 Pi 官方 McpClient 注册直接工具，禁用搜索/codemode/deferred 网关。mock 服务调用实测见 m0-mcp.json。
+- docs/evidence/packaged-runtime.json：实际 win-unpacked 可执行文件中验证 SQLite、PowerShell PTY、utilityProcess Pi SDK、真实 read 工具结果和 settled，测试目录含中文/空格。
+
+## 打包选择（ADR-001）
+
+生产只使用 utilityProcess.fork，已在开发和打包产物导入 SDK。采用普通文件目录分发（asar:false），便于 Node 模块、原生模块、Host 及资源路径一致；不宣称有 ASAR 完整性防护。安装包未签名。
+
+node-pty 1.1.0 的官方 Windows N-API prebuild 已在 Electron 验证可用。全量 electron/rebuild 因本机缺 Spectre 库失败，因此禁止 builder 重编 node-pty；SQLite 单独按 Electron ABI 重建。不要修改用户全局构建工具或安装 Pi。
+
+## 隔离边界
+
+独立 Host 是生命周期边界，并非 OS 安全沙箱。允许的 shell 或第三方扩展本身可以读取文件/网络。外部 CLI 不遵守应用租约，文件指纹用于检测已发生的外部改写；不承诺阻止外部写入。自动测试均离线、临时 agentDir；尚未进行付费模型人工验收。

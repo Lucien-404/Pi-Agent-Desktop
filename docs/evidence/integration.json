@@ -1,0 +1,28 @@
+{
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 桌面 集成 M3uI7U",
+  "reports": [
+    "M1 runtime / restricted preload / valid project",
+    "M2 real Pi conversation / read tool / stream / independent drafts",
+    "R05 SDK model/thinking setters persist and survive native navigation",
+    "M3 file conflict and BOM / CRLF preservation",
+    "M4 native navigation retains branches and retry before root",
+    "M5 real Git checkpoints / ignored files / dirty buffers / staged changes",
+    "M6 Profile rebuild and explicit no-tools through desktop IPC",
+    "M7 same-cwd serial / two projects parallel / cancellation",
+    "R02 invalid path / explicit project relocation / per-conversation cwd binding",
+    "R07+R08 joint Profile/tree/Git restore validates target snapshot policy",
+    "M7 Host eviction / crash resume / stale revision refusal"
+  ],
+  "lifecycle": {
+    "idleHostCap": 4,
+    "observedHosts": 4,
+    "workingSetKB": [
+      219060,
+      219256,
+      222100,
+      219720
+    ],
+    "crashResume": true,
+    "staleRevisionRejected": true
+  }
+}

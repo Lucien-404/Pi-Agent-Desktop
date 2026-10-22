@@ -1,0 +1,40 @@
+{
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 大树 验证 O2cyYb",
+  "cpu": "12th Gen Intel(R) Core(TM) i5-12450H",
+  "logicalCPUs": 12,
+  "ramGB": 15.710807800292969,
+  "rounds": 1000,
+  "entries": 10000,
+  "coldInteractiveMs": 551.5439000000001,
+  "openSnapshotMs": 2478.8749000000003,
+  "graphReadyMs": 1058.9398,
+  "twoFramesMs": 8.212999999999738,
+  "messagesRenderedAtMost": 300,
+  "originalImportPreserved": true,
+  "metrics": [
+    {
+      "name": "Browser",
+      "workingSetKB": 136380
+    },
+    {
+      "name": "GPU",
+      "workingSetKB": 158176
+    },
+    {
+      "name": "Network Service",
+      "workingSetKB": 50680
+    },
+    {
+      "name": "Tab",
+      "workingSetKB": 297480
+    },
+    {
+      "name": "Pi Agent Host",
+      "workingSetKB": 251924
+    },
+    {
+      "name": "Pi Agent Host",
+      "workingSetKB": 209632
+    }
+  ]
+}

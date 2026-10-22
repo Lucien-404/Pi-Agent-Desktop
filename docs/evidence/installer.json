@@ -1,0 +1,15 @@
+{
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 安装与卸载 验证 t8TkSd",
+  "installer": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.0.exe",
+  "installerSha256": "e154da4a65ccbb3bb4d9b98f28532cb798c4784fcf20af3cb38339754e558cc7",
+  "installedBundlesMatch": true,
+  "install": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 安装与卸载 验证 t8TkSd\\应用 路径",
+  "nonElevated": true,
+  "existingInstallCount": 0,
+  "installSucceeded": true,
+  "packagedRuntime": true,
+  "installedIntegration": true,
+  "installedUI": true,
+  "uninstallSucceeded": true,
+  "dataRetained": true
+}
