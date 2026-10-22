@@ -1,5 +1,5 @@
 {
-  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi UI 验收 h05zE0",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi UI 验收 QhGcKT",
   "snapshots": [
     "docs/evidence/screenshots/1280-800-dark.png",
     "docs/evidence/screenshots/1280-800-light.png",
@@ -9,11 +9,13 @@
     "docs/evidence/screenshots/1920-1080-light.png"
   ],
   "monacoSave": true,
+  "conversationSearch": true,
   "terminalCreated": true,
   "terminalActualOutput": true,
   "terminalCtrlC": true,
   "treePreview": true,
   "profileForm": true,
+  "toolbarAlignment": true,
   "restart": true,
   "pageErrors": []
 }

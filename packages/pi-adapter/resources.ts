@@ -25,8 +25,8 @@ const profileRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../packages/migrated-profile",
 );
-export async function profileModules() {
-  const loader = await jiti.import<{
+const loadProfileLoader = () =>
+  jiti.import<{
     discoverAgents(cwd: string): AgentDiscovery;
     parseAgentFile(
       content: string,
@@ -34,7 +34,15 @@ export async function profileModules() {
       source: "user" | "project",
     ): { profile?: AgentProfile; errors: string[] };
   }>(join(profileRoot, "src/agent-loader.ts"));
-  const plugin = await jiti.import<{
+let loaderPromise: ReturnType<typeof loadProfileLoader> | undefined;
+export function profileLoader() {
+  return (loaderPromise ??= loadProfileLoader().catch((error) => {
+    loaderPromise = undefined;
+    throw error;
+  }));
+}
+const loadProfilePlugin = () =>
+  jiti.import<{
     default(
       pi: ExtensionAPI,
       desktop?: {
@@ -46,6 +54,13 @@ export async function profileModules() {
       },
     ): void;
   }>(join(profileRoot, "src/index.ts"));
+let pluginPromise: ReturnType<typeof loadProfilePlugin> | undefined;
+export async function profileModules() {
+  const loader = await profileLoader();
+  const plugin = await (pluginPromise ??= loadProfilePlugin().catch((error) => {
+    pluginPromise = undefined;
+    throw error;
+  }));
   return { loader, plugin };
 }
 export async function readJson(path: string): Promise<Record<string, unknown>> {
@@ -58,7 +73,7 @@ export async function discover(
   trusted: boolean,
 ) {
   process.env.PI_CODING_AGENT_DIR = agentDir;
-  const { loader } = await profileModules();
+  const loader = await profileLoader();
   const discovery = loader.discoverAgents(cwd);
   const profiles: ProfileItem[] = [];
   for (const item of [

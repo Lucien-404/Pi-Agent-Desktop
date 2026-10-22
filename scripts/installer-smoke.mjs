@@ -6,6 +6,7 @@ import {
   mkdir,
   readdir,
   stat,
+  copyFile,
 } from "node:fs/promises";
 import { existsSync, createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
@@ -14,7 +15,9 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 const root = await mkdtemp(join(tmpdir(), "Pi 安装与卸载 验证 ")),
   install = join(root, "应用 路径"),
-  installer = resolve("release/Pi Agent Desktop Setup 0.1.0.exe");
+  installer = resolve(
+    `release/Pi Agent Desktop Setup ${JSON.parse(await readFile("package.json", "utf8")).version}.exe`,
+  );
 async function digest(path) {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) hash.update(chunk);
@@ -48,7 +51,7 @@ const preflight = JSON.parse(
     "-NoProfile",
     "-NonInteractive",
     "-Command",
-    "$elevated=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); $entries=@(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'Pi Agent Desktop' }); @{elevated=$elevated;existingInstalls=$entries.Count}|ConvertTo-Json -Compress",
+    "$elevated=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); $entries=@(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Pi Agent Desktop*' }); @{elevated=$elevated;existingInstalls=$entries.Count}|ConvertTo-Json -Compress",
   ]),
 );
 assert.equal(
@@ -65,7 +68,7 @@ const exe = join(install, "Pi Agent Desktop.exe");
 let integration,
   uninstalled = false;
 try {
-  await run(installer, ["/S", "/D=" + install], {
+  await run(installer, ["/S", "/currentuser", "/D=" + install], {
     windowsVerbatimArguments: true,
   });
   assert(existsSync(exe));
@@ -92,6 +95,11 @@ try {
   );
   console.log(integrationLog);
   console.log(
+    await run(process.execPath, ["scripts/profile-recovery.mjs"], {
+      env: { ...process.env, PI_DESKTOP_EXE: exe },
+    }),
+  );
+  console.log(
     await run(process.execPath, ["scripts/e2e.mjs"], {
       env: { ...process.env, PI_DESKTOP_EXE: exe },
     }),
@@ -104,7 +112,14 @@ try {
     existsSync(install) &&
     (await readdir(install)).find((name) => /^Uninstall.*\.exe$/i.test(name));
   if (uninstaller) {
-    await run(join(install, uninstaller), ["/S"]);
+    // Match builder's own update/uninstall flow: run an external copy with
+    // _?= last. This waits for the real process and keeps the uninstaller out
+    // of the installation path checked by NSIS's running-process detector.
+    const externalUninstaller = join(root, "uninstall-test.exe");
+    await copyFile(join(install, uninstaller), externalUninstaller);
+    await run(externalUninstaller, ["/S", "/currentuser", "_?=" + install], {
+      windowsVerbatimArguments: true,
+    });
     for (let i = 0; i < 100 && existsSync(exe); i++)
       await new Promise((r) => setTimeout(r, 100));
     assert(!existsSync(exe), "uninstaller removed executable");
@@ -131,6 +146,7 @@ await writeFile(
       installSucceeded: true,
       packagedRuntime: true,
       installedIntegration: true,
+      installedProfileRecovery: true,
       installedUI: true,
       uninstallSucceeded: true,
       dataRetained: true,

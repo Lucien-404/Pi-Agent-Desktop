@@ -1,32 +1,39 @@
 :root {
   font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-  color: #ddd;
-  background: #171717;
+  color: #e7e3dc;
+  background: #191918;
   font-size: 13px;
-  --bg: #171717;
-  --panel: #1b1b1b;
-  --raised: #242424;
-  --hover: #2b2b2b;
-  --line: #303030;
-  --text: #ddd;
-  --muted: #888;
-  --input: #202020;
-  --accent: #eee;
-  --accent-text: #171717;
+  --bg: #191918;
+  --panel: #20201e;
+  --raised: #2b2b27;
+  --hover: #33332e;
+  --line: #383832;
+  --text: #e7e3dc;
+  --muted: #a3a297;
+  --input: #232320;
+  --accent: #eb8c63;
+  --accent-text: #20140e;
+  --brand: #eb8c63;
+  --selection: #382b23;
+  --danger: #efa09a;
+  --toolbar-height: 42px;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #fff;
-  --panel: #f6f6f6;
-  --raised: #eee;
-  --hover: #e5e5e5;
-  --line: #ddd;
-  --text: #242424;
-  --muted: #777;
+  --bg: #fdfcf9;
+  --panel: #f4f3ee;
+  --raised: #eae9e1;
+  --hover: #e4e3da;
+  --line: #dcdcd2;
+  --text: #282b24;
+  --muted: #6d7264;
   --input: #fff;
-  --accent: #292929;
+  --accent: #bc4922;
   --accent-text: #fff;
+  --brand: #bc4922;
+  --selection: #f3e5d9;
+  --danger: #a83530;
   color: var(--text);
   background: var(--bg);
 }
@@ -55,6 +62,10 @@ button {
   padding: 6px 9px;
   cursor: pointer;
   min-width: 0;
+  min-height: 30px;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
   white-space: nowrap;
 }
 button:hover {
@@ -68,7 +79,7 @@ button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 2px solid #888;
+  outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
 input,
@@ -140,7 +151,7 @@ a {
 }
 .danger,
 .error-text {
-  color: #cc7777;
+  color: var(--danger);
 }
 .app {
   height: 100dvh;
@@ -149,7 +160,7 @@ a {
       300px,
       1fr
     );
-  grid-template-rows: 44px minmax(0, 1fr) 27px;
+  grid-template-rows: 52px minmax(0, 1fr) 29px;
   overflow: hidden;
 }
 header {
@@ -157,23 +168,69 @@ header {
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--line);
-  padding: 0 12px;
-  gap: 24px;
+  padding: 0 16px;
+  gap: 28px;
   background: var(--panel);
   min-width: 0;
 }
 .brand {
-  font-size: 23px;
+  font-size: 22px;
   line-height: 1;
   font-weight: 650;
-  letter-spacing: -2px;
+  letter-spacing: -0.8px;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 10px;
 }
-.brand > span {
-  font-size: 7px;
+.pi-mark {
+  display: inline-block;
+  width: 25px;
+  height: 25px;
+  background: var(--brand);
+  mask: url("/pi.svg") center / contain no-repeat;
+  flex-shrink: 0;
+}
+.brand-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.brand-name small {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  font-weight: 500;
+}
+.operation-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   color: var(--muted);
+  font-size: 11px;
+  max-width: 185px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.spinner {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border: 2px solid var(--line);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+  button {
+    transition: none;
+  }
 }
 .breadcrumb {
   display: flex;
@@ -228,7 +285,11 @@ header {
 .project-picker {
   display: flex;
   gap: 5px;
-  padding: 12px 0;
+  padding: 0;
+  height: var(--toolbar-height);
+  align-items: center;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
 }
 .project-picker select {
   flex: 1;
@@ -309,7 +370,8 @@ header {
 }
 .active,
 .selected {
-  background: var(--raised) !important;
+  background: var(--selection) !important;
+  box-shadow: inset 2px 0 var(--brand);
 }
 .files-heading {
   border-top: 1px solid var(--line);
@@ -374,7 +436,7 @@ header {
 .pane-tabs {
   display: flex;
   flex-shrink: 0;
-  height: 39px;
+  height: var(--toolbar-height);
   border-bottom: 1px solid var(--line);
   align-items: stretch;
   padding: 0 8px;
@@ -392,7 +454,7 @@ header {
 .pane-tabs > .active {
   background: transparent !important;
   color: var(--text);
-  border-bottom: 2px solid var(--text);
+  border-bottom: 2px solid var(--brand);
 }
 .messages {
   min-height: 0;
@@ -502,12 +564,10 @@ header {
   line-height: 1.9;
   font-size: 13px;
 }
-.welcome > span {
-  font-size: 54px;
-  font-weight: 650;
-  color: var(--text);
-  letter-spacing: -5px;
-  margin-bottom: 10px;
+.welcome .welcome-mark {
+  width: 62px;
+  height: 62px;
+  margin-bottom: 18px;
 }
 .empty h2 {
   color: var(--text);
@@ -523,6 +583,10 @@ header {
   background: var(--input);
   border-radius: 9px;
   overflow: hidden;
+  box-shadow: 0 4px 18px #0000000d;
+}
+.composer:focus-within {
+  border-color: var(--brand);
 }
 .runtime-options {
   display: flex;
@@ -536,8 +600,10 @@ header {
   background: transparent;
   border: 0;
   font-size: 11px;
-  max-width: 45%;
-  color: var(--muted);
+  flex: 1;
+  max-width: 50%;
+  text-overflow: ellipsis;
+  color: var(--text);
 }
 .runtime-options select:last-child {
   margin-left: auto;
@@ -620,7 +686,7 @@ header {
   min-width: 0;
 }
 .file-tabs {
-  height: 39px;
+  height: var(--toolbar-height);
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--line);
@@ -977,11 +1043,14 @@ dialog::backdrop {
   font-size: 11px;
 }
 .agent-fields {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  margin: 14px 0;
 }
 .agent-fields > label {
-  flex: 1;
+  min-width: 0;
+  font-size: 12px;
 }
 .agent-fields input,
 .agent-fields select {
@@ -1014,8 +1083,9 @@ legend {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin: 4px 12px 4px 0;
-  font-size: 11px;
+  margin: 6px 16px 6px 0;
+  font-size: 12px;
+  min-height: 24px;
 }
 .check input {
   padding: 0;
@@ -1054,8 +1124,7 @@ dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.effective pre,
-.recovery-panel pre {
+.effective pre {
   max-height: 350px;
   background: var(--bg);
   padding: 14px;
@@ -1072,11 +1141,6 @@ dd {
 }
 .diff-panel .panel-actions {
   padding-top: 12px;
-}
-.recovery-panel article {
-  border: 1px solid var(--line);
-  padding: 14px;
-  margin: 14px 0;
 }
 .layout-chat {
   grid-template-columns: 46px 235px minmax(350px, 1fr) 0 0;

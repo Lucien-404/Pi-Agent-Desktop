@@ -6,7 +6,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { offlineRuntime } from "../pi-adapter/offline";
 import { PiSession, type SessionConfig } from "../pi-adapter/session";
-import { discover, profileModules } from "../pi-adapter/resources";
+import { discover, profileLoader } from "../pi-adapter/resources";
 import { failure } from "../contracts";
 
 type HostPort = {
@@ -28,7 +28,7 @@ parent.on("message", async ({ data }) => {
     try {
       let result: unknown;
       if (data.method === "profile.validate") {
-        const { loader } = await profileModules();
+        const loader = await profileLoader();
         result = loader.parseAgentFile(
           String(params.content),
           String(params.path),

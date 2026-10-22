@@ -31,11 +31,17 @@ import {
   ChevronRight,
   ChevronDown,
   Command,
-  History,
   Import,
 } from "lucide-react";
-import { api, useApp, report, textContent, type EditorTab } from "./state";
-import { AgentPanel, RecoveryPanel, SettingsPanel } from "./Panels";
+import {
+  api,
+  useApp,
+  useOperations,
+  report,
+  textContent,
+  type EditorTab,
+} from "./state";
+import { AgentPanel, SettingsPanel } from "./Panels";
 import Terminal, { terminalBacklog } from "./Terminal";
 import type {
   Project,
@@ -314,6 +320,11 @@ function MessageView({
 }
 
 function App() {
+  const operations = useOperations((s) => s.items);
+  const operation = Object.values(operations).at(-1);
+  const switchingAgent = Object.keys(operations).some((key) =>
+    key.startsWith("profiles.activate:"),
+  );
   const state = useApp(),
     { project, conversation, snapshots, tabs, activeTab } = state,
     snapshot = conversation ? snapshots[conversation.id] : undefined;
@@ -370,12 +381,13 @@ function App() {
     });
   };
   const refreshList = async (projectId = project?.id) => {
-    if (projectId)
-      state.set({
-        conversations: await api.invoke<Conversation[]>("conversations.list", {
-          projectId,
-        }),
-      });
+    if (!projectId) return;
+    const conversations = await api.invoke<Conversation[]>(
+      "conversations.list",
+      { projectId },
+    );
+    if (useApp.getState().project?.id === projectId)
+      state.set({ conversations });
   };
   const refreshGit = async () => {
     if (project)
@@ -383,7 +395,7 @@ function App() {
   };
   const openConversation = async (c: Conversation) => {
     setDraft(c.draft);
-    state.set({ conversation: c });
+    state.set({ conversation: c, error: undefined });
     setTree(false);
     setSelectedRound(undefined);
     stick.current = true;
@@ -392,6 +404,7 @@ function App() {
         conversationId: c.id,
       });
       useApp.getState().accept(c.id, snap);
+      if (useApp.getState().conversation?.id !== c.id) return;
       saveSettings({ activeConversation: c.id });
       persistWorkspace(c.projectId, { activeConversation: c.id });
     } catch (e) {
@@ -417,6 +430,7 @@ function App() {
       "conversations.list",
       { projectId: p.id },
     );
+    if (useApp.getState().project?.id !== p.id) return;
     state.set({ conversations });
     saveSettings({ activeProject: p.id });
     const saved =
@@ -427,6 +441,7 @@ function App() {
               settingsRef.current.activeConversation) && !c.archived,
       ) || conversations.find((c) => !c.archived);
     if (saved) await openConversation(saved);
+    if (useApp.getState().project?.id !== p.id) return;
     for (const path of workspace?.tabs ?? []) {
       const key = p.id + ":" + path;
       if (useApp.getState().tabs.some((t) => t.key === key)) continue;
@@ -452,6 +467,7 @@ function App() {
       } catch (error) {
         report(error);
       }
+      if (useApp.getState().project?.id !== p.id) return;
     }
     state.set({
       activeTab: workspace?.activeTab
@@ -460,10 +476,19 @@ function App() {
     });
     void api
       .invoke<{ profiles: ProfileItem[] }>("profiles.list", { projectId: p.id })
-      .then((c) => setProfiles(c.profiles))
+      .then((c) => {
+        if (useApp.getState().project?.id === p.id) setProfiles(c.profiles);
+      })
       .catch(report);
-    setGit(await api.invoke("git.inspect", { projectId: p.id }));
-    loadingProject.current = false;
+    try {
+      const next = await api.invoke<typeof git>("git.inspect", {
+        projectId: p.id,
+      });
+      if (useApp.getState().project?.id === p.id) setGit(next);
+    } finally {
+      if (useApp.getState().project?.id === p.id)
+        loadingProject.current = false;
+    }
   };
   const newConversation = async () => {
     if (!project) return;
@@ -471,6 +496,7 @@ function App() {
       conversation: Conversation;
       snapshot: Snapshot;
     }>("conversations.create", { projectId: project.id });
+    if (useApp.getState().project?.id !== result.conversation.projectId) return;
     await refreshList();
     state.accept(result.conversation.id, result.snapshot);
     await openConversation(result.conversation);
@@ -791,7 +817,9 @@ function App() {
       const next = await api.invoke<Snapshot>("profiles.activate", {
         conversationId: conversation.id,
         name,
-        expectedRevision: snapshot.revision,
+        expectedRevision:
+          useApp.getState().snapshots[conversation.id]?.revision ??
+          snapshot.revision,
       });
       state.accept(conversation.id, next);
       setModal(undefined);
@@ -1105,18 +1133,6 @@ function App() {
               <button onClick={() => void newTerminal().catch(report)}>
                 新建终端
               </button>
-              <button
-                onClick={() =>
-                  setModal({
-                    title: "恢复中心",
-                    body: (
-                      <RecoveryPanel onRecovered={() => void refreshList()} />
-                    ),
-                  })
-                }
-              >
-                恢复中心
-              </button>
             </div>
           ),
         });
@@ -1143,13 +1159,22 @@ function App() {
     >
       <header>
         <span className="brand">
-          pi<span>●</span>
+          <span className="pi-mark" aria-hidden="true" />
+          <span className="brand-name">
+            pi <small>DESKTOP</small>
+          </span>
         </span>
         <div className="breadcrumb">
           {project?.name || "桌面工作区"} <ChevronRight size={13} />
           <span>{conversation?.title || "选择项目开始"}</span>
         </div>
         <div className="header-actions">
+          {operation && (
+            <span className="operation-status" role="status">
+              <span className="spinner" />
+              {operation}…
+            </span>
+          )}
           <select
             aria-label="工作区布局"
             value={layout}
@@ -1211,17 +1236,7 @@ function App() {
         >
           <Bot size={20} />
         </button>
-        <button
-          title="恢复中心"
-          onClick={() =>
-            setModal({
-              title: "恢复中心",
-              body: <RecoveryPanel onRecovered={() => void refreshList()} />,
-            })
-          }
-        >
-          <History size={20} />
-        </button>
+
         <button
           className="rail-bottom"
           title="切换左栏"
@@ -1566,7 +1581,7 @@ function App() {
           >
             {!conversation ? (
               <div className="welcome">
-                <span>pi</span>
+                <span className="welcome-mark pi-mark" aria-hidden="true" />
                 <h1>把工作留在上下文里</h1>
                 <p>
                   选择一个本地目录，开始真实的 Pi 对话。
@@ -1582,7 +1597,11 @@ function App() {
                 </button>
               </div>
             ) : !snapshot ? (
-              <div className="empty">正在连接 Pi…</div>
+              <div className="empty">
+                {state.error
+                  ? "对话暂时无法打开。请处理下方提示，或新建对话继续工作。"
+                  : "正在连接 Pi…"}
+              </div>
             ) : !currentMessages.length ? (
               <div className="empty">
                 <h2>开始一个新任务</h2>
@@ -1671,18 +1690,14 @@ function App() {
                     绑定当前对话到新目录
                   </button>
                 )}
-              {state.error.operationId && (
+              {conversation && (
                 <button
-                  onClick={() =>
-                    setModal({
-                      title: "恢复中心",
-                      body: (
-                        <RecoveryPanel onRecovered={() => void refreshList()} />
-                      ),
-                    })
-                  }
+                  onClick={() => {
+                    state.set({ error: undefined });
+                    void openConversation(conversation);
+                  }}
                 >
-                  打开恢复中心
+                  重试打开对话
                 </button>
               )}
             </div>
@@ -1699,7 +1714,7 @@ function App() {
             <select
               aria-label="Agent"
               value={snapshot?.profile || ""}
-              disabled={!conversation || running}
+              disabled={!conversation || running || switchingAgent}
               onChange={(e) => void activate(e.target.value || null)}
             >
               <option value="">默认 Pi</option>
@@ -1718,7 +1733,7 @@ function App() {
                   ? `${snapshot.model.provider}/${snapshot.model.id}`
                   : ""
               }
-              disabled={!conversation || running}
+              disabled={!conversation || running || switchingAgent}
               onChange={(e) => {
                 const slash = e.target.value.indexOf("/");
                 if (conversation)
@@ -1750,7 +1765,7 @@ function App() {
             <select
               aria-label="思考强度"
               value={snapshot?.thinking || "off"}
-              disabled={!conversation || running}
+              disabled={!conversation || running || switchingAgent}
               onChange={(e) =>
                 conversation &&
                 void api

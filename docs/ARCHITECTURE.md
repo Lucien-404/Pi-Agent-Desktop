@@ -10,6 +10,14 @@ Native entry IDs, parentIds and labels cross IPC in a flat transport to avoid de
 
 Git uses the migrated isolated-index / commit-tree / dedicated-branch mechanism. Restore is a journaled compensating workflow across disk, JSONL and SQLite. A durable source backup precedes any switch. An incomplete journal blocks further writes until verified compensation or recovery.
 
+0.1.2 removes the standalone recovery UI. Normal open/write paths coalesce per-project reconciliation, then validate and compensate interrupted operations under the existing cwd lease. Dirty buffers, staged changes, external HEAD conflicts and missing real history still stop the operation; the conversation shows the concrete error and a retry action. Diagnostic journal APIs remain for evidence scripts and troubleshooting.
+
+Legacy setup-only sessions are classified using conversation identity and the entire operation lineage, rather than requiring indexed and journal filenames to match. Automatic migration requires app-owned missing paths, a non-imported/non-forked conversation, no search history or run journal, no durable-session marker, and no Git version state. It syncs a backup before persisting a resumable replacement-file plan. Only successful restoration of the source policy commits the new index and compensates the old journals together in SQLite. Newly opened sessions carry a durable marker so later file deletion cannot be mistaken for this old bug.
+
 Git common-dir mutation locks are short and nonblocking across linked worktrees. Busy operations reject rather than wait while holding a cwd lease. User hooks, fsmonitor and external Diff helpers are disabled per command. Repositories containing files with filter attributes (including LFS) fail closed for synchronization.
 
 Electron contextIsolation=true, sandbox=true, nodeIntegration=false. Only explicitly registered IPC methods are exposed. All native code and arbitrary extension code remain outside the renderer. The application ships an app-owned Pi 1.2.0 runtime and does not install into global Pi.
+
+Since 0.1.1, desktop-created sessions persist the native header under an exclusive writer lease before setup hooks run; reopening uses the public SessionManager API. This prevents SDK deferred setup entries from disappearing during pre-chat Host replacement. Missing indexed session files fail closed. Explicit legacy empty-session recovery keeps a durable original-journal backup and a resumable replacement-file plan.
+
+Catalog reads import only the Profile loader, deduplicate concurrent queries and reuse an active project Host when possible. No resource authorization is cached: activation still rereads source definitions in the rebuilt Host. The renderer displays pending operations immediately and coalesces identical pending actions. Project/conversation selection checks prevent late responses from replacing a newer selection.

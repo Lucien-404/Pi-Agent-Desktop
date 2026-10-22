@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
 import { Storage } from "./storage";
+import { LegacySessions } from "./session-repair";
 import { Coordinator, canonicalPath } from "./coordinator";
 import { HostClient } from "./host";
 import { Terminals } from "./terminals";
@@ -62,6 +63,7 @@ export class Workspace {
   readonly terminals: Terminals;
   private watchers = new FileWatchers();
   private hosts = new Map<string, HostClient>();
+  private catalogs = new Map<string, Promise<Catalog>>();
   private opening = new Map<string, Promise<HostClient>>();
   private closing = false;
   readonly agentDir =
@@ -69,17 +71,21 @@ export class Workspace {
   readonly offline = process.env.PI_DESKTOP_OFFLINE === "1";
   private runs = new Map<string, Promise<void>>();
   private requests = new Map<string, Promise<unknown>>();
+  private preparing = new Map<string, Promise<void>>();
+  private legacy: LegacySessions;
   constructor(
     readonly store: Storage,
     private emit: (event: DesktopEvent) => void,
   ) {
     this.terminals = new Terminals(emit);
+    this.legacy = new LegacySessions(store);
   }
   get runningCount() {
     return this.runs.size;
   }
-  private assertWrite(projectId: string) {
+  private async assertWrite(projectId: string) {
     if (this.closing) throw new Error("应用正在退出");
+    await this.prepareProject(projectId);
     const journal = this.store
       .journals()
       .find(
@@ -88,9 +94,27 @@ export class Workspace {
     if (journal)
       throw new AppError(
         "RECOVERY_REQUIRED",
-        "存在未完成操作，请先打开恢复中心处理。",
+        "上次操作尚未完成，请处理当前错误后重试打开对话。",
         journal.id,
       );
+  }
+  private async prepareProject(projectId: string) {
+    const pending = this.preparing.get(projectId);
+    if (pending) return pending;
+    const work = (async () => {
+      for (const journal of this.store
+        .journals()
+        .filter(
+          (j) => j.projectId === projectId && !this.runs.has(j.conversationId),
+        ))
+        await this.compensate(journal.id);
+    })();
+    this.preparing.set(projectId, work);
+    try {
+      await work;
+    } finally {
+      this.preparing.delete(projectId);
+    }
   }
   private assertClean(projectId: string) {
     const buffers = this.store.settings<Record<string, string>>(
@@ -113,14 +137,29 @@ export class Workspace {
   private saveState(projectId: string, state: GitState) {
     this.store.saveSettings("git:" + projectId, state);
   }
-  private async catalog(projectId: string): Promise<Catalog> {
+  private catalog(projectId: string): Promise<Catalog> {
+    const pending = this.catalogs.get(projectId);
+    if (pending) return pending;
+    const query = this.readCatalog(projectId).finally(() => {
+      this.catalogs.delete(projectId);
+    });
+    this.catalogs.set(projectId, query);
+    return query;
+  }
+  private async readCatalog(projectId: string): Promise<Catalog> {
     const project = this.store.project(projectId);
-    const host = new HostClient(
-      "catalog",
-      projectId,
-      () => {},
-      () => {},
-    );
+    const active = this.store
+      .conversations(projectId)
+      .map((c) => this.hosts.get(c.id))
+      .find((host) => !!host);
+    const host =
+      active ??
+      new HostClient(
+        "catalog",
+        projectId,
+        () => {},
+        () => {},
+      );
     try {
       return await host.call<Catalog>("catalog", {
         cwd: project.path,
@@ -128,7 +167,7 @@ export class Workspace {
         trusted: project.trusted,
       });
     } finally {
-      await host.close();
+      if (!active) await host.close();
     }
   }
   private async getHost(
@@ -161,14 +200,16 @@ export class Workspace {
         },
       );
       try {
+        const repair =
+          typeof overrides.sessionFile === "string" &&
+          existsSync(overrides.sessionFile)
+            ? undefined
+            : await this.legacy.prepare(c);
         const epoch =
           (this.store.settings<{ epoch?: number }>("host-epoch:" + id).epoch ??
             0) + 1;
         this.store.saveSettings("host-epoch:" + id, { epoch });
-        const sessionFile =
-          c.sessionFile && existsSync(c.sessionFile)
-            ? c.sessionFile
-            : undefined;
+        const sessionFile = c.sessionFile || undefined;
         const snapshot = await host.initialize({
           initialRevision: epoch * 1_000_000_000,
           allowCwdOverride: c.boundCwd === p.path,
@@ -180,14 +221,27 @@ export class Workspace {
           overrideProfile: !sessionFile || c.imported === true,
           trusted: p.trusted,
           offline: this.offline,
+          ...(repair
+            ? {
+                sessionFile: repair.file,
+                createEmptySession: true,
+                overrideProfile: true,
+                profile: repair.profile,
+                model: repair.model,
+                thinking: repair.thinking,
+              }
+            : {}),
           ...overrides,
         });
+        if (repair) this.legacy.complete(c, snapshot, repair);
+        else this.legacy.adoptRestored(c, snapshot);
         this.store.saveConversation({
           ...c,
           sessionFile: snapshot.sessionFile,
           sessionId: snapshot.sessionId,
           profile: snapshot.profile,
           imported: false,
+          sessionDurable: true,
         });
         this.hosts.set(id, host);
         this.emit({
@@ -318,7 +372,7 @@ export class Workspace {
   ) {
     const c = this.store.conversation(id),
       p = this.store.project(c.projectId);
-    this.assertWrite(p.id);
+    await this.assertWrite(p.id);
     return this.coordinator.run(p.path, "切换 Agent", async () => {
       const host = await this.getHost(id);
       const source = await host.refresh();
@@ -342,6 +396,7 @@ export class Workspace {
           sourceFile: source.sessionFile,
           sourceModel: source.model,
           sourceThinking: source.thinking,
+          sourceDurable: true,
         },
       };
       this.store.journal(journal);
@@ -364,6 +419,7 @@ export class Workspace {
         this.store.journal(journal);
         return result;
       } catch (e) {
+        journal.payload.targetError = String(e);
         await this.closeHost(id);
         try {
           await this.getHost(id, {
@@ -392,7 +448,7 @@ export class Workspace {
   ) {
     const c = this.store.conversation(id),
       p = this.store.project(c.projectId);
-    this.assertWrite(p.id);
+    await this.assertWrite(p.id);
     return this.coordinator.run(p.path, "切换对话位置", async () => {
       const host = await this.getHost(id);
       const source = await host.refresh();
@@ -697,7 +753,7 @@ export class Workspace {
         }));
       case "projects.update": {
         const project = this.store.project(projectId);
-        this.assertWrite(projectId);
+        await this.assertWrite(projectId);
         if (p.remove) {
           if (
             this.store.conversations(projectId).some((c) => this.runs.has(c.id))
@@ -728,7 +784,7 @@ export class Workspace {
       }
       case "projects.relocate": {
         const project = this.store.project(projectId);
-        this.assertWrite(projectId);
+        await this.assertWrite(projectId);
         this.assertClean(projectId);
         if (
           this.store.conversations(projectId).some((c) => this.runs.has(c.id))
@@ -771,7 +827,7 @@ export class Workspace {
       case "conversations.bindCwd": {
         const c = this.store.conversation(id),
           project = this.store.project(c.projectId);
-        this.assertWrite(project.id);
+        await this.assertWrite(project.id);
         return this.coordinator.run(
           project.path,
           "显式绑定工作目录",
@@ -787,7 +843,7 @@ export class Workspace {
         return this.store.conversations(projectId);
       case "conversations.create": {
         const project = this.store.project(projectId);
-        this.assertWrite(projectId);
+        await this.assertWrite(projectId);
         return this.coordinator.run(project.path, "新建对话", async () => {
           const c: Conversation = {
             id: randomUUID(),
@@ -814,6 +870,7 @@ export class Workspace {
       }
       case "conversations.open":
       case "host.snapshot": {
+        await this.prepareProject(this.store.conversation(id).projectId);
         const host = await this.getHost(id);
         const snapshot = await host.refresh();
         return this.runs.has(id) && snapshot.state === "idle"
@@ -876,7 +933,7 @@ export class Workspace {
       case "chat.send": {
         const c = this.store.conversation(id),
           project = this.store.project(c.projectId);
-        this.assertWrite(c.projectId);
+        await this.assertWrite(c.projectId);
         const release = this.coordinator.acquire(
           project.path,
           "Pi 正在执行任务",
@@ -991,7 +1048,7 @@ export class Workspace {
       }
       case "options.set": {
         const c = this.store.conversation(id);
-        this.assertWrite(c.projectId);
+        await this.assertWrite(c.projectId);
         return this.coordinator.run(
           this.store.project(c.projectId).path,
           "设置运行选项",
@@ -1016,7 +1073,7 @@ export class Workspace {
         );
       case "tree.fork": {
         const c = this.store.conversation(id);
-        this.assertWrite(c.projectId);
+        await this.assertWrite(c.projectId);
         return this.coordinator.run(
           this.store.project(c.projectId).path,
           "派生会话",
@@ -1047,7 +1104,7 @@ export class Workspace {
       }
       case "tree.label": {
         const c = this.store.conversation(id);
-        this.assertWrite(c.projectId);
+        await this.assertWrite(c.projectId);
         return this.coordinator.run(
           this.store.project(c.projectId).path,
           "设置标签",
@@ -1067,7 +1124,7 @@ export class Workspace {
         );
       case "profiles.save": {
         const project = this.store.project(projectId);
-        this.assertWrite(projectId);
+        await this.assertWrite(projectId);
         return this.coordinator.run(
           project.path,
           "保存 Agent 配置",
@@ -1118,7 +1175,7 @@ export class Workspace {
       }
       case "files.save": {
         const project = this.store.project(projectId);
-        this.assertWrite(projectId);
+        await this.assertWrite(projectId);
         return this.coordinator.run(project.path, "保存文件", async () => {
           const data = await saveProjectFile(
             project.path,
@@ -1155,7 +1212,7 @@ export class Workspace {
         );
       }
       case "terminals.create": {
-        this.assertWrite(projectId);
+        await this.assertWrite(projectId);
         const project = this.store.project(projectId);
         if (this.coordinator.busy(project.path))
           throw new AppError(
@@ -1167,7 +1224,7 @@ export class Workspace {
       case "terminals.write": {
         const owner = this.terminals.project(String(p.terminalId));
         if (owner) {
-          this.assertWrite(owner);
+          await this.assertWrite(owner);
           if (
             this.coordinator.busy(this.store.project(owner).path) &&
             p.text !== "\x03"
@@ -1195,7 +1252,7 @@ export class Workspace {
       case "git.enable": {
         const c = this.store.conversation(id),
           project = this.store.project(c.projectId);
-        this.assertWrite(c.projectId);
+        await this.assertWrite(c.projectId);
         return this.coordinator.run(project.path, "开启 Git 同步", async () => {
           this.assertClean(c.projectId);
           const state = await enableGit(project.path, p.initialize === true);
@@ -1208,7 +1265,7 @@ export class Workspace {
         });
       }
       case "git.disable": {
-        this.assertWrite(projectId);
+        await this.assertWrite(projectId);
         return this.coordinator.run(
           this.store.project(projectId).path,
           "关闭同步",
@@ -1248,54 +1305,8 @@ export class Workspace {
         );
       case "recovery.list":
         return this.store.journals();
-      case "recovery.compensate": {
-        const journal = this.store
-          .journals(true)
-          .find((j) => j.id === p.operationId);
-        if (!journal) throw new Error("恢复操作不存在");
-        if (["completed", "rolled_back"].includes(journal.phase)) return true;
-        const project = this.store.project(journal.projectId);
-        return this.coordinator.run(project.path, "恢复一致状态", async () => {
-          this.assertClean(project.id);
-          await this.closeHost(journal.conversationId);
-          try {
-            const source = journal.payload.sourceState as GitState | undefined;
-            if (source?.enabled) {
-              const current = this.state(project.id);
-              const safety = await checkpointGit(current);
-              current.head = safety;
-              this.saveState(project.id, current);
-              journal.payload.recoveryBackupOid = safety;
-              this.store.journal(journal);
-              const restored = await switchFiles(current, source.head!);
-              this.saveState(project.id, restored);
-            }
-            const recovered = await this.getHost(journal.conversationId, {
-              leafOverride: journal.payload.sourceLeaf,
-              overrideProfile: true,
-              profile: journal.payload.sourceProfile,
-              model: journal.payload.sourceModel,
-              thinking: journal.payload.sourceThinking,
-            });
-            await recovered.call("append", {
-              type: "pi-desktop-operation",
-              data: {
-                version: 1,
-                operationId: journal.id,
-                status: "compensated",
-              },
-            });
-            journal.phase = "rolled_back";
-            this.store.journal(journal);
-            return true;
-          } catch (e) {
-            journal.phase = "recovery_required";
-            journal.error = String(e);
-            this.store.journal(journal);
-            throw e;
-          }
-        });
-      }
+      case "recovery.compensate":
+        return this.compensate(String(p.operationId));
       case "settings.get":
         return {
           ...this.store.settings<Record<string, unknown>>(),
@@ -1316,6 +1327,84 @@ export class Workspace {
         return host.call("respond", { uiId: p.uiId, value: p.value });
       }
     }
+  }
+  private async compensate(operationId: string) {
+    const journal = this.store.journals(true).find((j) => j.id === operationId);
+    if (!journal) throw new Error("操作记录不存在");
+    if (["completed", "rolled_back"].includes(journal.phase)) return true;
+    const project = this.store.project(journal.projectId);
+    return this.coordinator.run(project.path, "完成上次中断操作", async () => {
+      try {
+        const source = journal.payload.sourceState as GitState | undefined;
+        if (source?.enabled) this.assertClean(project.id);
+        await this.closeHost(journal.conversationId);
+        const sourceFile = journal.payload.sourceFile;
+        if (
+          journal.type === "profile" &&
+          typeof sourceFile === "string" &&
+          !existsSync(sourceFile)
+        ) {
+          // The legacy planner checks the complete conversation lineage,
+          // including both the indexed filename and older journal filenames.
+          await this.getHost(journal.conversationId);
+          if (!this.store.journals().some((j) => j.id === journal.id))
+            return true;
+          throw new AppError(
+            "SESSION_FILE_MISSING",
+            "源会话文件缺失，已保留原索引和日志。请找回备份后重试。",
+          );
+        }
+        const profile = journal.payload.sourceProfile;
+        if (
+          profile !== null &&
+          (typeof profile !== "string" || !profile.trim())
+        )
+          throw new AppError(
+            "PROFILE_INVALID",
+            "源 Agent 记录不完整，已保留原操作。请检查配置后重试。",
+          );
+        if (source?.enabled) {
+          const current = this.state(project.id);
+          const safety = await checkpointGit(current);
+          current.head = safety;
+          this.saveState(project.id, current);
+          journal.payload.recoveryBackupOid = safety;
+          this.store.journal(journal);
+          this.saveState(project.id, await switchFiles(current, source.head!));
+        }
+        const recovered = await this.getHost(journal.conversationId, {
+          ...(typeof sourceFile === "string"
+            ? { sessionFile: sourceFile }
+            : {}),
+          leafOverride: journal.payload.sourceLeaf,
+          overrideProfile: true,
+          profile,
+          model: journal.payload.sourceModel,
+          thinking: journal.payload.sourceThinking,
+        });
+        await recovered.call("append", {
+          type: "pi-desktop-operation",
+          data: {
+            version: 1,
+            operationId: journal.id,
+            status: "compensated",
+          },
+        });
+        journal.phase = "rolled_back";
+        this.store.journal(journal);
+        return true;
+      } catch (error) {
+        journal.phase = "recovery_required";
+        journal.error = String(error);
+        this.store.journal(journal);
+        throw new AppError(
+          error instanceof AppError ? error.code : "INTERRUPTED_OPERATION",
+          (error instanceof Error ? error.message : String(error)) +
+            " 处理后可重试打开对话。",
+          journal.id,
+        );
+      }
+    });
   }
   private async addProject(path: string, trusted: boolean) {
     const actual = await realpath(path);

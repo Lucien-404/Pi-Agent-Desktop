@@ -1,6 +1,6 @@
 {
-  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 桌面 集成 WyVKCl",
-  "executable": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 安装与卸载 验证 t8TkSd\\应用 路径\\Pi Agent Desktop.exe",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 桌面 集成 FJOxPI",
+  "executable": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 安装与卸载 验证 Pig0sB\\应用 路径\\Pi Agent Desktop.exe",
   "reports": [
     "M1 runtime / restricted preload / valid project",
     "M2 real Pi conversation / read tool / stream / independent drafts",
@@ -18,10 +18,10 @@
     "idleHostCap": 4,
     "observedHosts": 4,
     "workingSetKB": [
-      219916,
-      220040,
-      222860,
-      218744
+      204192,
+      203284,
+      205704,
+      206144
     ],
     "crashResume": true,
     "staleRevisionRejected": true

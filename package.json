@@ -1,6 +1,6 @@
 {
   "name": "pi-agent-desktop",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "private": true,
   "description": "A native desktop workspace for Pi",
   "author": "pi-agent-desktop contributors",
@@ -18,10 +18,12 @@
     "format": "prettier --write electron src packages tests *.ts *.json docs/*.md",
     "test": "vitest run",
     "test:integration": "node scripts/integration.mjs",
+    "test:profile-recovery": "node scripts/profile-recovery.mjs",
     "test:migrated": "node scripts/migrated.mjs",
     "test:e2e": "node scripts/e2e.mjs",
     "test:m0": "node scripts/m0.mjs",
     "native:rebuild": "node scripts/native-rebuild.mjs",
+    "icons": "node scripts/icons.mjs",
     "postinstall": "node scripts/native-rebuild.mjs",
     "package:win": "npm run build && electron-builder --win nsis --x64",
     "package:dir": "npm run build && electron-builder --win --x64 --dir"
@@ -96,9 +98,12 @@
     ],
     "win": {
       "target": "nsis",
-      "signAndEditExecutable": false
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
     },
     "nsis": {
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
       "runAfterFinish": false,
       "oneClick": false,
       "perMachine": false,

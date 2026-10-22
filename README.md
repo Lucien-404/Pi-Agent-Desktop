@@ -1,12 +1,16 @@
-# Pi Agent Desktop 0.1.0
+# Pi Agent Desktop 0.1.2
 
 Windows x64 桌面工作区，使用真实 Pi 1.2.0 SDK。Electron Renderer 没有 Node 权限；模型请求、工具、原生会话树和扩展生命周期在独立 Pi Host 执行。
 
 ## 安装与启动
 
-运行 release 中的 `Pi Agent Desktop Setup 0.1.0.exe`（未签名、按当前用户安装）。安装不要求修改全局 Pi。用户项目、Pi 认证和会话不会在卸载时自动删除。
+运行 release 中的 `Pi Agent Desktop Setup 0.1.2.exe`（未签名、按当前用户安装）。安装不要求修改全局 Pi。用户项目、Pi 认证和会话不会在卸载时自动删除。
+
+0.1.2 安装版功能回归通过，但本轮卸载验证因全用户登记与管理员确认未完成，详见 TEST_REPORT。可先直接运行 `release/win-unpacked/Pi Agent Desktop.exe`。升级已有全用户安装时，Windows 可能要求管理员确认。
 
 首次启动选择工作目录，新建对话。默认读取 `~/.pi/agent` 的模型与认证；使用 Pi 原有登录/模型配置流程后重新打开桌面。可在设置中查看实际 agentDir 和运行时检测。没有可用凭据时仍能浏览项目、编辑文件和使用终端，但模型请求会报告认证错误。
+
+0.1.2 移除独立恢复中心。打开旧对话时会自动处理可验证的中断状态；旧版从未发送消息的未落盘空对话，会先备份索引和日志，再按对话 ID 迁移，包括“索引与日志指向不同旧文件”的情况。已持久化、导入、派生或有发送记录的历史文件缺失时，不会自动替换为空会话；请找回 JSONL 或备份，也可新建对话继续工作。
 
 `默认 Pi` 使用内置编码工具与已发现的技能，不自动执行全部 CLI 插件。自定义 Agent 的扩展与 MCP 必须显式选择，并信任相应项目。系统提示词、活动工具和会话位置可在底部生效配置中查看。
 
@@ -35,7 +39,7 @@ Agent 管理中可新建 Markdown + YAML Profile，选择 tools/skills/extension
 
 仅支持项目等于仓库根。暂存改动、子模块、嵌套仓库、进行中的合并、特殊 index 标志及具有 filter 属性的文件（含 LFS）会拒绝。无仓库时仅在明确启用后初始化。ignored 文件不进入快照，也不强制覆盖。切换真实文件前必须处理未保存编辑并关闭状态未知的终端。所有 Git 操作禁用用户 hooks/fsmonitor；Diff 不运行外部 helper。
 
-初始、轮前、轮后和中断检查点来自实际 Git 对象。未完成恢复会阻断写任务，恢复中心可以回到有备份的源状态。参见 [恢复说明](docs/RECOVERY.md)。
+初始、轮前、轮后和中断检查点来自实际 Git 对象。中断操作会在下次打开对话或写入前验证并自动补偿；存在脏编辑、暂存改动或外部冲突时保留阻断，并在当前对话提示处理后重试。参见 [内部一致性说明](docs/RECOVERY.md)。
 
 ## 开发与验证
 
@@ -49,6 +53,7 @@ npm run typecheck
 npm test
 npm run test:m0
 npm run test:integration
+npm run test:profile-recovery
 npm run test:e2e
 npm run build
 npm run package:win

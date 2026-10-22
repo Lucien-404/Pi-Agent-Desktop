@@ -13,7 +13,8 @@ import {
   type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, open } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   AppError,
@@ -36,6 +37,7 @@ export type SessionConfig = {
   agentDir: string;
   dataDir: string;
   sessionFile?: string;
+  createEmptySession?: boolean;
   profile?: string | null;
   overrideProfile?: boolean;
   trusted: boolean;
@@ -110,11 +112,22 @@ export class PiSession {
       this.offline = await offlineRuntime(this.config.agentDir);
     const sessionDir = join(this.config.dataDir, "sessions");
     await mkdir(sessionDir, { recursive: true });
+    if (
+      this.config.sessionFile &&
+      !existsSync(this.config.sessionFile) &&
+      !this.config.createEmptySession
+    )
+      throw new AppError(
+        "RECOVERY_SOURCE_MISSING",
+        "此对话的历史文件缺失。请找回原 JSONL 或备份后重试，也可以新建对话继续工作。",
+      );
     const manager = this.config.sessionFile
       ? SessionManager.open(
           this.config.sessionFile,
           sessionDir,
-          this.config.allowCwdOverride ? this.config.cwd : undefined,
+          this.config.allowCwdOverride || this.config.createEmptySession
+            ? this.config.cwd
+            : undefined,
         )
       : SessionManager.create(this.config.cwd, sessionDir);
     if (
@@ -125,7 +138,32 @@ export class PiSession {
         "CWD_MISMATCH",
         "会话工作目录与项目不一致，需明确绑定后才能继续。",
       );
+    this.releaseLease = await sessionLease(
+      join(this.config.dataDir, "leases"),
+      manager.getSessionFile()!,
+    );
+    // Pi defers setup-only sessions until the first chat message. Desktop Hosts
+    // can be replaced before that, so create only the native header under the
+    // writer lease and reopen through the public API before any setup entries.
+    if (!existsSync(manager.getSessionFile()!)) {
+      const file = await open(manager.getSessionFile()!, "wx");
+      try {
+        await file.writeFile(JSON.stringify(manager.getHeader()) + "\n");
+        await file.sync();
+      } finally {
+        await file.close();
+      }
+      manager.setSessionFile(manager.getSessionFile()!);
+    }
     if (this.config.leafOverride !== undefined) {
+      if (
+        this.config.leafOverride &&
+        !manager.getEntry(this.config.leafOverride)
+      )
+        throw new AppError(
+          "RECOVERY_ENTRY_MISSING",
+          `源会话缺少节点 ${this.config.leafOverride}，已保留文件和恢复记录，请检查原始会话备份。`,
+        );
       if (this.config.leafOverride) manager.branch(this.config.leafOverride);
       else manager.resetLeaf();
     }

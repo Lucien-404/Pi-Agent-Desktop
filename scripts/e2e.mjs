@@ -43,6 +43,7 @@ const call = (method, params = {}) =>
   });
 try {
   const p = await call("projects.add", { path: project, trusted: true });
+  assert.equal(await page.getByTitle("恢复中心").count(), 0);
   await call("settings.save", { settings: { activeProject: p.id } });
   await page.reload();
   await page.waitForFunction(
@@ -143,6 +144,23 @@ try {
         () => document.documentElement.scrollWidth > window.innerWidth,
       );
       assert.equal(overflow, false);
+      if (width >= 1440) {
+        const aligned = await page.evaluate(() => {
+          const boxes = [".project-picker", ".pane-tabs", ".file-tabs"].map(
+            (selector) =>
+              document.querySelector(selector).getBoundingClientRect(),
+          );
+          return boxes.every(
+            (box) =>
+              Math.abs(box.y - boxes[0].y) < 1 &&
+              Math.abs(box.height - boxes[0].height) < 1,
+          );
+        });
+        assert(
+          aligned,
+          "sidebar, chat and file toolbars share the same baseline and height",
+        );
+      }
       const path = `docs/evidence/screenshots/${width}-${height}-${theme}.png`;
       await page.screenshot({ path });
       snapshots.push(path);
@@ -195,6 +213,7 @@ try {
         terminalCtrlC: true,
         treePreview: true,
         profileForm: true,
+        toolbarAlignment: true,
         restart: true,
         pageErrors: errors,
       },

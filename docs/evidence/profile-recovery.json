@@ -1,0 +1,21 @@
+{
+  "generatedAt": "2026-10-22T14:47:41.554Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 空会话 恢复 UFwb1u",
+  "checks": [
+    "empty A→B→A persists exact native setup entries and session identity",
+    "failed target activation rolls back before first message without blocking project",
+    "concurrent catalog reads reuse live Host without extra processes",
+    "production index B / journal A mismatch migrates automatically through normal UI, with backup and no recovery page",
+    "old missing empty index without a journal migrates on normal open",
+    "malformed persisted migration policy cannot fall back to default Pi",
+    "failed automatic migration retains a durable plan and resumes after fixing source policy and restarting",
+    "a restored original file supersedes an interrupted empty migration and reopens after restart",
+    "missing durable/imported history is never rebuilt as empty and new conversations still work",
+    "missing entry in real chat history refuses empty repair and preserves original bytes"
+  ],
+  "catalogMilliseconds": [
+    9,
+    8,
+    7
+  ]
+}

@@ -1,5 +1,37 @@
 # 首版验证报告
 
+## 0.1.2 针对真实遗留数据的修复
+
+本次补上上一版未覆盖的生产形态：conversation 索引与 profile journal 的 sourceFile 已经漂移到不同的缺失路径。只读检查用户数据库确认该对话没有 run journal 或搜索正文；测试重新构造隔离样本，不向用户配置发模型请求、不把用户会话当测试数据。
+
+普通 UI 打开该样本即可自动迁移，验证原索引/日志备份、源 Agent 生效、旧 journal 补偿以及页面中不存在恢复中心。专项同时覆盖无 journal 的旧空索引、非法源配置后保留计划并跨重启继续、durable/imported 文件缺失拒绝空重建、新对话不被无关的历史文件缺失阻断、真实历史缺节点时原字节不变。四阶段 SIGKILL 测试改为验证“脏草稿仍阻断，处理后正常打开自动补偿”，不再依赖手动恢复页面。
+
+0.1.1 及以下结论保留为历史证据；新版本交付结果见本轮 artifact、installer 和专项报告。
+
+本轮实际通过：8 个单元、11 组源码和 11 组安装版桌面集成、10 项源码和安装版迁移专项、六组尺寸主题 UI（pageErrors=[]）、四阶段 SIGKILL 后的脏缓冲保护/自动补偿，以及 lifecycle、M0/迁移、adapter。安装版专项包含畸形计划策略拒绝默认 Pi、找回原文件取代空迁移并跨重启重开。测试均使用临时 agentDir 与离线 Provider。
+
+安装产物为 0.1.2，132,525,942 bytes，NotSigned；SHA-256 `a383f873fde0b94b9d5ac1916d97938f4b1e0b999b036f38a10f668987697f0d`。SDK/SQLite/PTY 探针、安装入口哈希与安装版功能均通过，**卸载验证未通过**。NSIS 实际采用全用户模式，卸载的管理员确认返回 1223；临时安装目录 `Pi 安装与卸载 验证 Pig0sB/应用 路径` 和对应登记仍保留，不能清除登记掩盖未完成的卸载。
+
+同时修正验收脚本：识别 DisplayName 版本后缀，安装/卸载显式 /currentuser，使用安装目录外的卸载器副本同步等待。由于现存全用户登记须先获得管理员确认清理，修订后的全套安装/卸载尚未重跑。installer.json 明确记录 uninstallSucceeded=false，不能沿用 0.1.1 的卸载成功结论。本轮可直接运行 release/win-unpacked/Pi Agent Desktop.exe 使用已验证的应用功能。当前目录报告为打包后验收结果，包内文档为打包时状态。
+
+## 0.1.1 针对性修复验证（2026-10-22）
+
+根因：Pi 1.2 的 SessionManager 在首条 user/assistant 消息前不创建 JSONL，旧版关闭 Host 后，日志中的内存 sourceLeaf 已不可达；恢复时 `branch(sourceLeaf)` 报 `Entry … not found`。本次仅只读核对用户提供的源路径不存在，没有把用户数据当测试目录或读取其认证。
+
+| 范围 | 本轮证据 |
+| --- | --- |
+| 新会话持久化/切换失败补偿/旧版空会话恢复 | `npm run test:profile-recovery`；profile-recovery.json，涵盖首消息前 A→B→A、原生节点/身份、失败回滚、实际 UI 二次确认与取消、journal 备份、计划中断后修复配置再恢复、幂等及原历史字节不变 |
+| 配置发现延迟 | 同组专项报告记录并发 profiles.list 的样本耗时，并断言查询前后 Host PID 不增加；单机样本不代表所有资源规模的性能保证 |
+| 页面视觉/响应反馈 | 六个实际尺寸主题截图；工具栏顶部/高度一致且输入区不溢出，Monaco、PTY、Ctrl+C、搜索、Agent 表单及重启仍通过 |
+| 回归边界 | lint/typecheck、8 个 unit、M0/迁移、adapter、11 组 integration、四阶段 SIGKILL recovery、lifecycle；仍使用临时 agentDir 与离线 Provider |
+| 交付产物 | 版本 0.1.1，Windows 图标含 16/32/48/64/128/256 尺寸，保留未签名发行；最新 artifact.json/installer.json 和 installed-* 记录实际 exe 与测试结果 |
+
+最终安装验证通过：installer.json 记录 installedBundlesMatch、installedProfileRecovery、installedIntegration、installedUI、uninstallSucceeded、dataRetained 均为 true。installed-profile-recovery.json 含 6 项检查，查询样本 7/7/6ms；installed-e2e.json 记录工具栏对齐且 pageErrors=[]。测试安装已卸载；用户原会话/配置没有被自动修改。当前安装包 `release/Pi Agent Desktop Setup 0.1.1.exe` 为 132,523,319 bytes、NotSigned，SHA-256：`f6c53232802d494a995ef9d90cd8519ca3ac4fff85b0736eebc0ee341f1ddf3e`。归档原生程序中已提取核对新应用图标。安装包内文档为打包时状态，本段与 evidence 为随后完成的实际安装验收结果。
+
+源文件缺失无法区分“旧版未落盘”与“文件后来被删除”，所以只提供明确确认的空会话重建。曾有历史时必须先找回备份。已有源文件缺节点或源策略非法时保留阻断，不以空重建绕过。以下 0.1.0 历史验收及其未覆盖范围继续保留；本轮未重复性能大样本与商业模型/全新 Windows/长期压力矩阵。
+
+## 0.1.0 首版历史验收
+
 2026-10-22，Windows x64，系统 Node 22.23.2 / npm 10.9.8 / Git 2.55.0.windows.4；应用 Electron 42.11.18 / Node 24.19.0 / Pi 1.2.0。机器为 i5-12450H、12 逻辑处理器、约 15.7 GiB RAM。固定依赖见 package-lock.json。
 
 17:44 最终验收完成：8 个单元测试、11 组源码桌面集成、11 组安装版集成、迁移 SDK/隔离回归、四阶段 SIGKILL 恢复、六组实际主题/尺寸 UI、安装/卸载均通过。当前安装包 132,498,522 bytes，Authenticode=NotSigned，SHA-256 为 e154da4a65ccbb3bb4d9b98f28532cb798c4784fcf20af3cb38339754e558cc7。installer.json 记录相同 SHA，并验证安装入口与当前构建哈希一致；SHA256SUMS.txt 随 release 提供。安装测试已经卸载临时程序，项目与测试数据保留，没有为用户留下默认安装。

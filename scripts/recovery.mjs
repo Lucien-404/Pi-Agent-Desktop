@@ -96,11 +96,28 @@ try {
     const journals = await call("recovery.list");
     assert.equal(journals.length, 1);
     assert.equal(journals[0].phase, phase);
+    const beforeBlocked = await readFile(join(cwd, "version.txt"), "utf8");
+    await call("files.buffer", {
+      projectId: p.id,
+      path: "version.txt",
+      dirty: true,
+      content: "UNSAVED_EDITOR_CONTENT",
+    });
     await assert.rejects(
       call("chat.send", { conversationId: c.id, text: "MUST_BLOCK" }),
-      /未完成/,
+      /未保存/,
     );
-    await call("recovery.compensate", { operationId: journals[0].id });
+    assert.equal(
+      await readFile(join(cwd, "version.txt"), "utf8"),
+      beforeBlocked,
+    );
+    assert.equal((await call("recovery.list")).length, 1);
+    await call("files.buffer", {
+      projectId: p.id,
+      path: "version.txt",
+      dirty: false,
+    });
+    await call("conversations.open", { conversationId: c.id });
     assert.equal(await readFile(join(cwd, "version.txt"), "utf8"), "TWO");
     assert.equal((await call("recovery.list")).length, 0);
     await call("recovery.compensate", { operationId: journals[0].id });
@@ -108,7 +125,7 @@ try {
     assert(recovered.messages.some((m) => JSON.stringify(m).includes("TWO")));
     results.push(phase);
     console.log(
-      "PASS crash/restart/blocked writes/idempotent compensation",
+      "PASS crash/restart/dirty-buffer protection/automatic compensation/idempotence",
       phase,
     );
   }

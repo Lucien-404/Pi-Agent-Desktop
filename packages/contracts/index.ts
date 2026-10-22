@@ -203,7 +203,11 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     })
     .strict(),
   "recovery.list": z.object({}).strict(),
-  "recovery.compensate": z.object({ operationId: id }).strict(),
+  "recovery.compensate": z
+    .object({
+      operationId: id,
+    })
+    .strict(),
   "settings.get": z.object({}).strict(),
   "settings.save": z
     .object({ settings: z.record(z.string(), z.unknown()) })
@@ -251,6 +255,7 @@ export type Conversation = {
   title: string;
   sessionFile?: string;
   sessionId?: string;
+  sessionDurable?: boolean;
   profile: string | null;
   archived: boolean;
   draft: string;

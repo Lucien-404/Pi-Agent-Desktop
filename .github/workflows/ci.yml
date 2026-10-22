@@ -17,6 +17,7 @@ jobs:
       - run: node scripts/adapter.mjs
       - run: npm run build
       - run: npm run test:integration
+      - run: npm run test:profile-recovery
       - run: npm run test:e2e
       - run: node scripts/recovery.mjs
       - run: node scripts/lifecycle.mjs

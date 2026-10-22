@@ -7,6 +7,7 @@ import type {
   Message,
   FileData,
   AppErrorDTO,
+  Method,
 } from "../packages/contracts";
 declare global {
   interface Window {
@@ -14,7 +15,54 @@ declare global {
     MonacoEnvironment?: { getWorker(moduleId: string, label: string): Worker };
   }
 }
-export const api = window.desktop;
+const operationLabels: Partial<Record<Method, string>> = {
+  "projects.choose": "选择项目",
+  "conversations.create": "新建对话",
+  "conversations.open": "打开对话",
+  "profiles.list": "读取 Agent 配置",
+  "profiles.save": "保存 Agent",
+  "profiles.activate": "切换 Agent",
+  "options.set": "应用运行选项",
+  "tree.navigate": "切换对话位置",
+  "tree.fork": "派生对话",
+  "git.enable": "启用 Git 同步",
+  "git.preview": "读取版本差异",
+  "git.restore": "恢复文件与会话",
+  "recovery.compensate": "恢复源状态",
+};
+export const useOperations = create<{ items: Record<string, string> }>(() => ({
+  items: {},
+}));
+const inFlight = new Map<string, Promise<unknown>>();
+export const api: DesktopAPI = {
+  subscribe: (listener) => window.desktop.subscribe(listener),
+  invoke<T>(
+    method: Method,
+    params: Record<string, unknown> = {},
+    requestId?: string,
+  ): Promise<T> {
+    const label = operationLabels[method];
+    if (!label) return window.desktop.invoke<T>(method, params, requestId);
+    const key = method + ":" + (requestId ?? JSON.stringify(params));
+    const pending = inFlight.get(key);
+    if (pending) return pending as Promise<T>;
+    useOperations.setState(({ items }) => ({
+      items: { ...items, [key]: label },
+    }));
+    const result = window.desktop
+      .invoke<T>(method, params, requestId)
+      .finally(() => {
+        inFlight.delete(key);
+        useOperations.setState(({ items }) => {
+          const remaining = { ...items };
+          delete remaining[key];
+          return { items: remaining };
+        });
+      });
+    inFlight.set(key, result);
+    return result;
+  },
+};
 export type EditorTab = {
   key: string;
   projectId: string;

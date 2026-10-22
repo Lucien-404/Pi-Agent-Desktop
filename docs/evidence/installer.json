@@ -1,15 +1,20 @@
 {
-  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 安装与卸载 验证 t8TkSd",
-  "installer": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.0.exe",
-  "installerSha256": "e154da4a65ccbb3bb4d9b98f28532cb798c4784fcf20af3cb38339754e558cc7",
+  "generatedAt": "2026-10-22T15:05:53.989Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 安装与卸载 验证 Pig0sB",
+  "installer": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.2.exe",
+  "installerSha256": "a383f873fde0b94b9d5ac1916d97938f4b1e0b999b036f38a10f668987697f0d",
   "installedBundlesMatch": true,
-  "install": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 安装与卸载 验证 t8TkSd\\应用 路径",
-  "nonElevated": true,
-  "existingInstallCount": 0,
+  "install": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 安装与卸载 验证 Pig0sB\\应用 路径",
+  "nonElevatedLaunch": true,
+  "installedMode": "allusers",
   "installSucceeded": true,
   "packagedRuntime": true,
   "installedIntegration": true,
+  "installedProfileRecovery": true,
   "installedUI": true,
-  "uninstallSucceeded": true,
-  "dataRetained": true
+  "uninstallSucceeded": false,
+  "uninstallExitCode": 1223,
+  "dataRetained": true,
+  "temporaryInstallRetained": true,
+  "limitation": "NSIS inherited an all-users installation mode; uninstall administrator confirmation was canceled (1223). The old preflight exact DisplayName match missed versioned names. Guard now matches version suffixes and the harness explicitly requests /currentuser. Full revised install/uninstall has not been rerun because the existing all-users registration must first be removed with administrator consent."
 }

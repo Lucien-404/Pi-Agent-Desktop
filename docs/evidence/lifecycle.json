@@ -1,13 +1,13 @@
 {
-  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi lifecycle WjgA6D",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi lifecycle 2MRI2w",
   "conversations": 8,
   "idleHostCap": 4,
   "observedHosts": 4,
   "workingSetKB": [
-    216552,
-    217288,
-    219828,
-    217640
+    219216,
+    218116,
+    218496,
+    219584
   ],
   "crashResume": true,
   "staleRevisionRejected": true,

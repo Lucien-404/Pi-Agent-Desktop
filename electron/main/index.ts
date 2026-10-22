@@ -29,6 +29,7 @@ else {
           minHeight: 600,
           backgroundColor: settings.theme === "light" ? "#f6f6f6" : "#171717",
           title: "Pi Agent Desktop",
+          icon: join(import.meta.dirname, "../renderer/pi-app.png"),
           webPreferences: {
             preload: join(import.meta.dirname, "../preload/index.cjs"),
             contextIsolation: true,

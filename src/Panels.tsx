@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
 import { parseDocument } from "yaml";
-import { api, report } from "./state";
-import type {
-  ProfileItem,
-  Resources,
-  Project,
-  Journal,
-} from "../packages/contracts";
+import { api, report, useOperations } from "./state";
+import type { ProfileItem, Resources, Project } from "../packages/contracts";
 export function AgentPanel({
   project,
   onActivate,
@@ -14,6 +9,13 @@ export function AgentPanel({
   project: Project;
   onActivate: (name: string | null) => Promise<void>;
 }) {
+  const operations = useOperations((s) => s.items);
+  const busy = Object.keys(operations).some((key) =>
+    /^(profiles.save|profiles.activate):/.test(key),
+  );
+  const loading = Object.keys(operations).some((key) =>
+    key.startsWith("profiles.list:"),
+  );
   const [profiles, setProfiles] = useState<ProfileItem[]>([]),
     [resources, setResources] = useState<Resources>(),
     [selected, setSelected] = useState<ProfileItem>(),
@@ -90,7 +92,14 @@ export function AgentPanel({
     <div className="agent-panel">
       <aside>
         <button onClick={newProfile}>＋ 新建 Agent</button>
-        <button onClick={() => void onActivate(null)}>使用默认 Pi</button>
+        <button disabled={busy} onClick={() => void onActivate(null)}>
+          使用默认 Pi
+        </button>
+        {loading && (
+          <p className="muted" role="status">
+            正在读取配置…
+          </p>
+        )}
         {profiles.map((profile) => (
           <button
             key={profile.filePath}
@@ -112,10 +121,14 @@ export function AgentPanel({
           <>
             <div className="panel-actions">
               <strong>{selected.name}</strong>
-              <button onClick={() => void save()}>保存并校验</button>
+              <button disabled={busy} onClick={() => void save()}>
+                保存并校验
+              </button>
               <button
                 className="primary"
-                disabled={!!selected.errors.length || text !== selected.content}
+                disabled={
+                  busy || !!selected.errors.length || text !== selected.content
+                }
                 onClick={() => void onActivate(selected.name)}
               >
                 激活此 Agent
@@ -260,52 +273,6 @@ export function AgentPanel({
           </p>
         )}
       </section>
-    </div>
-  );
-}
-export function RecoveryPanel({ onRecovered }: { onRecovered: () => void }) {
-  const [items, setItems] = useState<Journal[]>([]);
-  const load = () => api.invoke<Journal[]>("recovery.list").then(setItems);
-  useEffect(() => {
-    void load().catch(report);
-  }, []);
-  return (
-    <div className="recovery-panel">
-      <p>
-        未完成操作会阻止该目录的新写任务。恢复会回到日志记录的源会话、Agent
-        与文件备份；旧分支保留。
-      </p>
-      {items.length ? (
-        items.map((item) => (
-          <article key={item.id}>
-            <strong>
-              {item.type === "restore"
-                ? "文件与会话回退"
-                : item.type === "profile"
-                  ? "Agent 切换"
-                  : "中断任务"}
-            </strong>
-            <p>最后阶段：{item.phase}</p>
-            <pre>{JSON.stringify(item.payload, null, 2)}</pre>
-            {item.error && <p className="error-text">{item.error}</p>}
-            <button
-              onClick={() =>
-                void api
-                  .invoke("recovery.compensate", { operationId: item.id })
-                  .then(() => {
-                    void load();
-                    onRecovered();
-                  })
-                  .catch(report)
-              }
-            >
-              恢复源状态
-            </button>
-          </article>
-        ))
-      ) : (
-        <p className="empty">没有需要恢复的操作。</p>
-      )}
     </div>
   );
 }
