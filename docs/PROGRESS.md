@@ -2,6 +2,7 @@
 
 ## 0.1.4：桌面原生工作状态与 RPC 扩展兼容（2026-10-23）
 
+- 后续用户反馈：真实 Pentest 切换仍提示“此扩展需要 TUI 自定义组件，桌面暂不支持；请取消该操作。”并要求重试打开对话。问题未解决，实际来源尚未完整确认；以下离线 fixture 与打包专项通过不代表真实第三方配置已兼容。按用户要求先提交已有更新，暂不继续修改，记录见 log.md。
 - 只读定位 Pentest 选中 pi-subagents/pi-mcp-adapter，未修改用户 Profile、相邻 zen-tui 或全局 Pi。pi-subagents 0.78.0 的 widget 在 RPC 模式输出结构化文本，原桌面的 json 模式会选择 TUI factory；改为官方 RPC UI 绑定。zen-tui/pi-zenbar 本身有 mode=tui 检查，不复制其终端组件。
 - 依据真实 SDK 事件独立实现 ActivityTracker，按 toolCallId 跟踪并行调用；agent_end 不冒充 settled。通过带 generation/sequence 的 agentStatus 事件在原输入区底部与底栏显示待命、思考、回复、准备调用、具体工具、继续处理、重试和整理上下文等阶段。沿用主题与字号、小型指示点，遵守减少动画偏好。
 - setStatus 文本去 ANSI 并受界限约束；状态与 widget 缓存在 Host 快照中，刷新/切换可恢复，未写入 transcript 或 SQLite。pi-subagents 的公开 RPC widget 转为有界可读文字，不显示原始 JSON；自定义交互 TUI 仍明确拒绝。状态事件不覆盖较新的 widget 更新。

@@ -2,7 +2,9 @@
 
 ## 0.1.4 桌面原生工作状态（2026-10-23）
 
-`npm run test:agent-status` 使用临时 agentDir/项目/数据目录与离线真实 SDK，不加载用户扩展、不使用用户凭据。测试 fixture 重现 pi-subagents 0.78.0 的 `rpc → 结构化 widget / 非 rpc → TUI factory` 分支，证明切换到 Pentest fixture 后选中的 custom 工具仍可实际执行。只读源码确认 zen-tui/pi-zenbar 在 mode≠tui 时跳过自定义页脚，原报错路径来自所选扩展在 json 模式尝试组件。
+后续实际使用反馈：Pentest 切换仍出现 TUI 自定义组件不支持及重试打开对话提示，尚未解决。以下隔离测试结果仅适用于所测 fixture 和打包程序路径，不是用户真实配置兼容性通过的证据；按用户要求暂不继续排查或修改。
+
+`npm run test:agent-status` 使用临时 agentDir/项目/数据目录与离线真实 SDK，不加载用户扩展、不使用用户凭据。测试 fixture 重现 pi-subagents 0.78.0 的 `rpc → 结构化 widget / 非 rpc → TUI factory` 分支，证明切换到 Pentest fixture 后选中的 custom 工具仍可实际执行。只读源码确认 zen-tui/pi-zenbar 在 mode≠tui 时跳过自定义页脚，并发现所选扩展在 json 模式尝试组件的路径；这仍不足以确认用户实际报错的完整来源。
 
 专项覆盖真实 SDK thinking/text/toolwait/tools/continuing/idle 事件进入 IPC、工具延时执行时的实际 UI、失败及取消清理、跨项目隔离、陈旧 generation 拒绝；RPC widget 转成可读文本，并验证刷新后恢复及 live widget 与状态更新的交错。六种尺寸主题没有页面溢出，输入框保持可见，pageErrors=[]，截图以 agent-status-* 命名。首次专项发现刷新重用 Host 后未重发 widget，已增加快照缓存；修复后复跑通过。并行工具、SDK settled 边界与协议畸形数据另由 3 个 unit 验证，全部 unit 合计 11 项。
 
