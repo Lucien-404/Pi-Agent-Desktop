@@ -67,7 +67,7 @@ export class HostClient {
                     : e.type === "error"
                       ? "error"
                       : e.type === "notice"
-                        ? "error"
+                        ? "notice"
                         : "stream";
         this.emit({
           protocolVersion: 1,

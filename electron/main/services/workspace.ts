@@ -67,6 +67,7 @@ export class Workspace {
   private opening = new Map<string, Promise<HostClient>>();
   private deleting = new Set<string>();
   private closing = false;
+  private defaultModelApplied = new Set<string>();
   readonly agentDir =
     process.env.PI_DESKTOP_AGENT_DIR || join(homedir(), ".pi", "agent");
   readonly offline = process.env.PI_DESKTOP_OFFLINE === "1";
@@ -224,6 +225,16 @@ export class Workspace {
           overrideProfile: !sessionFile || c.imported === true,
           trusted: p.trusted,
           offline: this.offline,
+          ...(!this.defaultModelApplied.has(id) &&
+          !repair &&
+          !Object.keys(overrides).length
+            ? {
+                defaultModel:
+                  this.store.settings<{
+                    defaultModel?: { provider: string; id: string } | null;
+                  }>().defaultModel ?? undefined,
+              }
+            : {}),
           ...(repair
             ? {
                 sessionFile: repair.file,
@@ -249,6 +260,7 @@ export class Workspace {
           sessionDurable: true,
         });
         this.hosts.set(id, host);
+        this.defaultModelApplied.add(id);
         this.emit({
           protocolVersion: 1,
           type: "snapshot",
@@ -751,8 +763,24 @@ export class Workspace {
         if (result.canceled) return null;
         return this.addProject(result.filePaths[0], false);
       }
-      case "projects.add":
-        return this.addProject(String(p.path), p.trusted === true);
+      case "projects.pickDirectory": {
+        const result = await dialog.showOpenDialog({
+          properties: ["openDirectory"],
+          title: "选择项目工作目录",
+        });
+        return result.canceled ? null : result.filePaths[0];
+      }
+      case "projects.add": {
+        const project = await this.addProject(
+          String(p.path),
+          p.trusted === true,
+        );
+        if (typeof p.name === "string") {
+          this.store.saveProject({ ...project, name: p.name });
+          return this.store.project(project.id);
+        }
+        return project;
+      }
       case "projects.list":
         return this.store.projects().map((project) => ({
           ...project,

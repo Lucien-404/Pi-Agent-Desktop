@@ -40,6 +40,7 @@ import { sessionLease, fileFingerprint } from "./lease";
 
 export type SessionConfig = {
   initialRevision?: number;
+  defaultModel?: { provider: string; id: string };
   allowCwdOverride?: boolean;
   cwd: string;
   agentDir: string;
@@ -85,6 +86,11 @@ export class PiSession {
   private activity = new ActivityTracker();
   private extensionStatus: Record<string, string> = {};
   private widgets: Record<string, string[]> = {};
+  private warnings: string[] = [];
+  private warn(message: string) {
+    if (!this.warnings.includes(message)) this.warnings.push(message);
+    this.warnings = this.warnings.slice(-32);
+  }
   constructor(
     readonly config: SessionConfig,
     private readonly emit: (event: AdapterEvent) => void,
@@ -257,6 +263,7 @@ export class PiSession {
           "请先在项目设置中授权执行项目能力",
         );
       this.mcp = await connectMcp(catalog.mcpConfig, selected.mcp, cwd);
+      for (const warning of this.mcp.warnings) this.warn(warning);
       const settingsManager = SettingsManager.inMemory({
         compaction: {
           enabled: false,
@@ -399,6 +406,21 @@ export class PiSession {
         version: 1,
         cwd: this.config.cwd,
       });
+    if (this.config.defaultModel) {
+      const model = this.session.modelRuntime
+        .getAvailableSnapshot()
+        .find(
+          (item) =>
+            item.provider === this.config.defaultModel!.provider &&
+            item.id === this.config.defaultModel!.id,
+        );
+      if (model) await this.options(this.config.defaultModel);
+      else {
+        this.warn(
+          "默认模型当前不可用，已保留此对话的可用模型。请检查模型配置或重新选择默认模型。",
+        );
+      }
+    }
   }
   private async ask(
     kind: string,
@@ -443,7 +465,12 @@ export class PiSession {
         const value = await this.ask("input", title, placeholder);
         return typeof value === "string" ? value : undefined;
       },
-      notify: (message, type) => this.sendEvent("notice", { message, type }),
+      notify: (message, type) => {
+        const text = stripVTControlCharacters(message).slice(0, 2000);
+        if (type !== "info") this.warn(text);
+        else this.extensionStatus.notice = text;
+        this.sendEvent("notice", { message: text, type });
+      },
       setStatus: (key, text) => {
         if (text === undefined) delete this.extensionStatus[key];
         else if (
@@ -457,7 +484,12 @@ export class PiSession {
         this.publishStatus();
       },
       setWidget: (key, content) => {
-        if (typeof content === "function") return unsupported();
+        if (typeof content === "function") {
+          this.warn(
+            `扩展的终端状态组件 ${key} 无法在桌面显示；Agent 与工具仍可使用。`,
+          );
+          return;
+        }
         let remaining = 65536;
         const lines = content?.slice(0, 100).map((line) => {
           const text = stripVTControlCharacters(line).slice(0, remaining);
@@ -476,22 +508,34 @@ export class PiSession {
       getEditorText: () => "",
       custom: unsupported,
       setEditorComponent: unsupported,
-      setFooter: unsupported,
-      setHeader: unsupported,
+      setFooter: () =>
+        this.warn("扩展的终端页脚未显示；Agent 与工具仍可使用。"),
+      setHeader: () =>
+        this.warn("扩展的终端页眉未显示；Agent 与工具仍可使用。"),
       editor: unsupported,
-      onTerminalInput: unsupported,
-      setWorkingMessage: unsupported,
-      setWorkingVisible: unsupported,
-      setWorkingIndicator: unsupported,
-      setHiddenThinkingLabel: unsupported,
-      setTitle: unsupported,
-      pasteToEditor: unsupported,
+      // RPC has no terminal input stream. Match Pi's RPC/no-UI unsubscribe
+      // contract; registering a decorative listener must not fail activation.
+      onTerminalInput: () => () => {},
+      setWorkingMessage: (text) => {
+        if (text)
+          this.extensionStatus.working = stripVTControlCharacters(text).slice(
+            0,
+            500,
+          );
+        else delete this.extensionStatus.working;
+        this.publishStatus();
+      },
+      setWorkingVisible: () => {},
+      setWorkingIndicator: () => {},
+      setHiddenThinkingLabel: () => {},
+      setTitle: () => {},
+      pasteToEditor: (text) => this.sendEvent("draft", { text }),
       getEditorComponent: unsupported,
       getAllThemes: unsupported,
       getTheme: unsupported,
       setTheme: unsupported,
-      getToolsExpanded: unsupported,
-      setToolsExpanded: unsupported,
+      getToolsExpanded: () => false,
+      setToolsExpanded: () => {},
     };
     // Unsupported TUI members fail explicitly; they never auto-confirm or hang.
     const uiContext = new Proxy(ui, {
@@ -589,6 +633,7 @@ export class PiSession {
       activity: this.activity.snapshot(),
       extensionStatus: { ...this.extensionStatus },
       widgets: clone<Record<string, string[]>>(this.widgets),
+      warnings: [...this.warnings],
     };
   }
   async checkExternal() {

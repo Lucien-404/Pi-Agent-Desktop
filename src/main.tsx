@@ -43,6 +43,7 @@ import {
   type EditorTab,
 } from "./state";
 import { AgentPanel, SettingsPanel } from "./Panels";
+import { NewProject, ProjectList } from "./Projects";
 import Terminal, { terminalBacklog } from "./Terminal";
 import type {
   Project,
@@ -337,6 +338,10 @@ function App() {
     [modal, setModal] = useState<Modal>(),
     [query, setQuery] = useState(""),
     [archived, setArchived] = useState(false),
+    [defaultModel, setDefaultModel] = useState<{
+      provider: string;
+      id: string;
+    } | null>(null),
     [draft, setDraft] = useState(""),
     [profiles, setProfiles] = useState<ProfileItem[]>([]),
     [runtime, setRuntime] = useState<Record<string, unknown>>(),
@@ -390,6 +395,7 @@ function App() {
     );
     if (useApp.getState().project?.id === projectId)
       state.set({ conversations });
+    else state.set({ projects: [...useApp.getState().projects] });
   };
   const refreshGit = async () => {
     if (project)
@@ -413,7 +419,14 @@ function App() {
       report(e);
     }
   };
-  const openProject = async (p: Project) => {
+  const openProject = async (
+    p: Project,
+    selectedConversation?: Conversation,
+  ) => {
+    if (p.id === useApp.getState().project?.id && selectedConversation) {
+      await openConversation(selectedConversation);
+      return;
+    }
     setDiffBase(undefined);
     loadingProject.current = true;
     const workspace = (
@@ -436,12 +449,14 @@ function App() {
     state.set({ conversations });
     saveSettings({ activeProject: p.id });
     const saved =
+      selectedConversation ||
       conversations.find(
         (c) =>
           c.id ===
             (workspace?.activeConversation ||
               settingsRef.current.activeConversation) && !c.archived,
-      ) || conversations.find((c) => !c.archived);
+      ) ||
+      conversations.find((c) => !c.archived);
     if (saved) await openConversation(saved);
     if (useApp.getState().project?.id !== p.id) return;
     for (const path of workspace?.tabs ?? []) {
@@ -492,12 +507,13 @@ function App() {
         loadingProject.current = false;
     }
   };
-  const newConversation = async () => {
-    if (!project) return;
+  const newConversation = async (target = project) => {
+    if (!target) return;
+    if (useApp.getState().project?.id !== target.id) await openProject(target);
     const result = await api.invoke<{
       conversation: Conversation;
       snapshot: Snapshot;
-    }>("conversations.create", { projectId: project.id });
+    }>("conversations.create", { projectId: target.id });
     if (useApp.getState().project?.id !== result.conversation.projectId) return;
     await refreshList();
     state.accept(result.conversation.id, result.snapshot);
@@ -505,14 +521,51 @@ function App() {
     composer.current?.focus();
   };
   const chooseProject = async () => {
-    const p = await api.invoke<Project | null>("projects.choose");
-    if (!p) return;
-    state.set({ projects: await api.invoke<Project[]>("projects.list") });
-    await openProject(p);
+    setModal({
+      title: "新建项目",
+      body: (
+        <NewProject
+          onCreate={async (name, path) => {
+            const p = await api.invoke<Project>("projects.add", { name, path });
+            state.set({
+              projects: await api.invoke<Project[]>("projects.list"),
+            });
+            setModal(undefined);
+            await openProject(p);
+          }}
+        />
+      ),
+    });
   };
+  const confirmDeleteProject = (target: Project) =>
+    setModal({
+      title: "删除项目",
+      body: (
+        <div>
+          <p>
+            删除“{target.name}”及其对话列表记录？项目文件、原生会话、Git
+            历史和恢复记录保留。请先保存文件并关闭项目终端。
+          </p>
+          <div className="panel-actions">
+            <button onClick={() => setModal(undefined)}>取消</button>
+            <button
+              className="danger"
+              onClick={() => void deleteProject(target).catch(report)}
+            >
+              确认删除项目
+            </button>
+          </div>
+        </div>
+      ),
+    });
   const deleteProject = async (target: Project) => {
     await api.invoke("projects.delete", { projectId: target.id });
     const projects = await api.invoke<Project[]>("projects.list");
+    if (useApp.getState().project?.id !== target.id) {
+      state.set({ projects });
+      setModal(undefined);
+      return;
+    }
     clearTimeout(draftTimer.current);
     state.set({
       projects,
@@ -1063,6 +1116,9 @@ function App() {
       const settings =
         await api.invoke<Record<string, unknown>>("settings.get");
       settingsRef.current = settings;
+      setDefaultModel(
+        (settings.defaultModel as { provider: string; id: string }) || null,
+      );
       editorDrafts.current = (settings.editorDrafts ?? {}) as Record<
         string,
         Record<string, string>
@@ -1076,7 +1132,7 @@ function App() {
       const p = projects.find(
         (p) => p.id === settings.activeProject && !p.missing,
       );
-      if (p) await openProject(p);
+      if (p && !useApp.getState().project) await openProject(p);
     })().catch(report);
     return () => clearTimeout(draftTimer.current);
   }, []);
@@ -1149,6 +1205,45 @@ function App() {
                 code: error.code || "PI_NOTICE",
                 message: error.message,
                 retryable: true,
+              },
+            });
+          return;
+        }
+        if (event.type === "notice" && event.conversationId) {
+          const existing = store.snapshots[event.conversationId];
+          if (
+            !existing ||
+            event.hostGeneration !== existing.generation ||
+            (event.sequence ?? 0) <= existing.sequence
+          )
+            return;
+          const notice = event.payload as { message?: string; type?: string };
+          const message = notice.message;
+          if (message && notice.type === "info") {
+            store.set({
+              snapshots: {
+                ...store.snapshots,
+                [event.conversationId]: {
+                  ...existing,
+                  sequence: event.sequence!,
+                  extensionStatus: {
+                    ...existing.extensionStatus,
+                    notice: message,
+                  },
+                },
+              },
+            });
+          } else if (message)
+            store.set({
+              snapshots: {
+                ...store.snapshots,
+                [event.conversationId]: {
+                  ...existing,
+                  sequence: event.sequence!,
+                  warnings: [
+                    ...new Set([...(existing.warnings ?? []), message]),
+                  ].slice(-32),
+                },
               },
             });
           return;
@@ -1343,7 +1438,7 @@ function App() {
             pi <small>DESKTOP</small>
           </span>
         </span>
-        <div className="breadcrumb">
+        <div className="breadcrumb" data-project-id={project?.id}>
           {project?.name || "桌面工作区"} <ChevronRight size={13} />
           <span>{conversation?.title || "选择项目开始"}</span>
         </div>
@@ -1393,15 +1488,8 @@ function App() {
         </div>
       </header>
       <nav className="rail">
-        <button title="项目" onClick={() => void chooseProject().catch(report)}>
+        <button title="项目列表" onClick={() => setSidebar(true)}>
           <FolderOpen size={20} />
-        </button>
-        <button
-          title="新建对话"
-          disabled={!project}
-          onClick={() => void newConversation().catch(report)}
-        >
-          <MessageSquare size={20} />
         </button>
         <button
           title="Agent 管理"
@@ -1426,64 +1514,15 @@ function App() {
         </button>
       </nav>
       <aside className="sidebar">
-        <div className="project-picker">
-          <select
-            aria-label="当前项目"
-            value={project?.id || ""}
-            onChange={(e) => {
-              const p = state.projects.find((p) => p.id === e.target.value);
-              if (p) void openProject(p).catch(report);
-            }}
-          >
-            <option value="">选择工作目录</option>
-            {state.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-                {p.missing ? "（路径失效）" : ""}
-              </option>
-            ))}
-          </select>
-          <button
-            aria-label="删除当前项目"
-            disabled={!project}
-            onClick={() =>
-              project &&
-              setModal({
-                title: "删除项目",
-                body: (
-                  <div>
-                    <p>
-                      删除“{project.name}
-                      ”及其全部对话列表记录。项目文件、原生会话与 Git
-                      历史保留。请先保存文件并关闭项目终端。
-                    </p>
-                    <div className="panel-actions">
-                      <button onClick={() => setModal(undefined)}>取消</button>
-                      <button
-                        className="danger"
-                        onClick={() =>
-                          void deleteProject(project).catch(report)
-                        }
-                      >
-                        确认删除项目
-                      </button>
-                    </div>
-                  </div>
-                ),
-              })
-            }
-          >
-            <Trash2 size={14} />
-          </button>
-          <button
-            aria-label="添加项目"
-            onClick={() => void chooseProject().catch(report)}
-          >
-            <Plus size={16} />
-          </button>
-        </div>
+        <button
+          className="new-project-button"
+          onClick={() => void chooseProject()}
+        >
+          <Plus size={16} />
+          新建项目
+        </button>
         <div className="section-head">
-          <span>对话</span>
+          <span>项目</span>
           <div>
             <button
               title="导入 Pi 会话"
@@ -1511,13 +1550,6 @@ function App() {
             >
               <Archive size={14} />
             </button>
-            <button
-              title="新建对话"
-              disabled={!project}
-              onClick={() => void newConversation().catch(report)}
-            >
-              <Plus size={16} />
-            </button>
           </div>
         </div>
         <label className="search">
@@ -1528,86 +1560,39 @@ function App() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <div className="conversation-list">
-          {state.conversations
-            .filter(
-              (c) =>
-                c.archived === archived &&
-                (c.title + " " + (c.searchText || ""))
-                  .toLowerCase()
-                  .includes(query.toLowerCase()),
-            )
-            .map((c) => (
-              <div
-                role="button"
-                tabIndex={0}
-                className={
-                  "conversation-row " +
-                  (c.id === conversation?.id ? "active" : "")
-                }
-                key={c.id}
-                onClick={() => void openConversation(c)}
-                onKeyDown={(e) => {
-                  if (
-                    e.target === e.currentTarget &&
-                    (e.key === "Enter" || e.key === " ")
-                  ) {
-                    e.preventDefault();
-                    void openConversation(c);
-                  }
-                }}
-              >
-                <MessageSquare size={14} />
-                <span>
-                  {c.title}
-                  <small>
-                    {snapshots[c.id]?.state === "running"
-                      ? "执行中"
-                      : c.profile || "默认 Pi"}
-                  </small>
-                </span>
-                <i
-                  role="button"
-                  tabIndex={0}
-                  aria-label="重命名对话"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setModal({
-                      title: "重命名对话",
-                      body: (
-                        <TextDialog
-                          label="标题"
-                          value={c.title}
-                          onSubmit={(title) => {
-                            void api
-                              .invoke("conversations.update", {
-                                conversationId: c.id,
-                                title,
-                              })
-                              .then(() => refreshList())
-                              .catch(report);
-                            setModal(undefined);
-                          }}
-                        />
-                      ),
-                    });
+        <ProjectList
+          projects={state.projects}
+          project={project}
+          conversation={conversation}
+          conversations={state.conversations}
+          query={query}
+          archived={archived}
+          onOpen={openProject}
+          onNew={newConversation}
+          onDelete={confirmDeleteProject}
+          onConversationDelete={deleteConversation}
+          onRename={(c) =>
+            setModal({
+              title: "重命名对话",
+              body: (
+                <TextDialog
+                  label="标题"
+                  value={c.title}
+                  onSubmit={(title) => {
+                    void api
+                      .invoke("conversations.update", {
+                        conversationId: c.id,
+                        title,
+                      })
+                      .then(() => refreshList(c.projectId))
+                      .catch(report);
+                    setModal(undefined);
                   }}
-                >
-                  ···
-                </i>
-                <button
-                  aria-label={`删除对话 ${c.title}`}
-                  className="danger"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteConversation(c);
-                  }}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            ))}
-        </div>
+                />
+              ),
+            })
+          }
+        />
         <div className="section-head files-heading">
           <span>
             <Files size={14} />
@@ -1832,7 +1817,7 @@ function App() {
                   onClick={() => void chooseProject().catch(report)}
                 >
                   <FolderOpen size={16} />
-                  选择工作目录
+                  创建第一个项目
                 </button>
               </div>
             ) : !snapshot ? (
@@ -1881,6 +1866,16 @@ function App() {
           >
             回到最新 ↓
           </button>
+        )}
+        {!!snapshot?.warnings?.length && (
+          <details className="warning-banner" role="status">
+            <summary>
+              部分扩展功能暂不可用 · {snapshot.warnings.length} 条警告
+            </summary>
+            {snapshot.warnings.map((warning) => (
+              <p key={warning}>{warning}</p>
+            ))}
+          </details>
         )}
         {state.error && (
           <div className="error-banner" role="alert">
@@ -2006,6 +2001,28 @@ function App() {
               }
               disabled={!conversation || running || switchingAgent}
               onChange={(e) => {
+                if (
+                  e.target.value === "__set_default__" ||
+                  e.target.value === "__clear_default__"
+                ) {
+                  const model =
+                    e.target.value === "__set_default__"
+                      ? (snapshot?.model ?? null)
+                      : null;
+                  void api
+                    .invoke("settings.save", {
+                      settings: { defaultModel: model },
+                    })
+                    .then(() => {
+                      settingsRef.current = {
+                        ...settingsRef.current,
+                        defaultModel: model,
+                      };
+                      setDefaultModel(model);
+                    })
+                    .catch(report);
+                  return;
+                }
                 const slash = e.target.value.indexOf("/");
                 if (conversation)
                   void api
@@ -2029,9 +2046,21 @@ function App() {
                 )}
               {snapshot?.models.map((m) => (
                 <option key={m.provider + m.id} value={m.provider + "/" + m.id}>
+                  {defaultModel?.provider === m.provider &&
+                  defaultModel.id === m.id
+                    ? "★ "
+                    : ""}
                   {m.name}
                 </option>
               ))}
+              <optgroup label="默认模型">
+                <option value="__set_default__" disabled={!snapshot?.model}>
+                  将当前模型设为默认
+                </option>
+                {defaultModel && (
+                  <option value="__clear_default__">清除默认模型</option>
+                )}
+              </optgroup>
             </select>
             <select
               aria-label="思考强度"

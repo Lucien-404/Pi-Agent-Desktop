@@ -3,6 +3,7 @@ import { z } from "zod";
 export const methods = [
   "runtime.inspect",
   "projects.choose",
+  "projects.pickDirectory",
   "projects.add",
   "projects.list",
   "projects.update",
@@ -63,8 +64,13 @@ const file = z.object({ projectId: id, path: z.string().max(32768) });
 export const parameterSchemas: Record<Method, z.ZodType> = {
   "runtime.inspect": z.object({}).strict(),
   "projects.choose": z.object({}).strict(),
+  "projects.pickDirectory": z.object({}).strict(),
   "projects.add": z
-    .object({ path: z.string().min(1), trusted: z.boolean().default(false) })
+    .object({
+      path: z.string().min(1),
+      name: z.string().trim().min(1).max(200).optional(),
+      trusted: z.boolean().default(false),
+    })
     .strict(),
   "projects.list": z.object({}).strict(),
   "projects.relocate": z
@@ -214,7 +220,17 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     .strict(),
   "settings.get": z.object({}).strict(),
   "settings.save": z
-    .object({ settings: z.record(z.string(), z.unknown()) })
+    .object({
+      settings: z
+        .object({
+          defaultModel: z
+            .object({ provider: id, id })
+            .strict()
+            .nullable()
+            .optional(),
+        })
+        .catchall(z.unknown()),
+    })
     .strict(),
   "ui.respond": z
     .object({
@@ -366,6 +382,7 @@ export type Snapshot = {
   activity?: AgentActivity;
   extensionStatus?: Record<string, string>;
   widgets?: Record<string, string[]>;
+  warnings?: string[];
 };
 export type Checkpoint = {
   version: 1;
@@ -386,6 +403,7 @@ export type DesktopEvent = {
     | "fileChanged"
     | "ui"
     | "error"
+    | "notice"
     | "agentStatus"
     | "widget";
   conversationId?: string;

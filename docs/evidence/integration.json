@@ -1,5 +1,5 @@
 {
-  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 桌面 集成 QjcGN7",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 桌面 集成 4zaygv",
   "reports": [
     "M1 runtime / restricted preload / valid project",
     "M2 real Pi conversation / read tool / stream / independent drafts",
@@ -17,10 +17,10 @@
     "idleHostCap": 4,
     "observedHosts": 4,
     "workingSetKB": [
-      165740,
-      163804,
-      167328,
-      163992
+      162720,
+      164012,
+      165712,
+      162656
     ],
     "crashResume": true,
     "staleRevisionRejected": true

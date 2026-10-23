@@ -1,0 +1,17 @@
+{
+  "generatedAt": "2026-10-23T09:22:11.354Z",
+  "version": "0.1.5",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 项目与兼容 9nO49y",
+  "installedExtensionRoot": "C:\\Users\\邓康楠/.pi/agent/npm/node_modules",
+  "checks": [
+    "named project creation, directory cancellation, accordion and project conversation actions",
+    "Pentest initialization keeps terminal listeners harmless and decorative factories unexecuted",
+    "offline MCP warns while healthy selected tools still execute; unselected service never starts",
+    "omitted capability fields activate all; explicit empty fields deny; form toggles persist exact lists",
+    "model dropdown saves default, app restart applies it over session model, invalid default warns",
+    "installed pi-subagents and pi-mcp-adapter initialize in isolated HOME without credentials",
+    "multiple project groups and cross-project delete preserve active project and files",
+    "six theme/size layouts keep composer visible and page free of errors"
+  ],
+  "pageErrors": []
+}

@@ -201,12 +201,12 @@ try {
       await page.getByLabel("消息输入").fill("/offline-slow 取消测试");
       await page.getByLabel("发送消息", { exact: true }).click();
       await waitStatus("正在思考");
-      await page.getByLabel("当前项目", { exact: true }).selectOption(other.id);
+      await page.getByLabel(`展开项目 ${other.name}`, { exact: true }).click();
       await waitStatus("待命中");
       assert(!(await status.innerText()).includes("正在调用"));
       await page
-        .getByLabel("当前项目", { exact: true })
-        .selectOption(project.id);
+        .getByLabel(`展开项目 ${project.name}`, { exact: true })
+        .click();
       await page.getByRole("button", { name: "停止", exact: true }).click();
       await waitStatus("待命中");
       assert.deepEqual((await waitIdle(conversation.id)).activity.tools, []);

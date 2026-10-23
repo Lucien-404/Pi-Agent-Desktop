@@ -1269,3 +1269,114 @@ dd {
     max-width: 55vw;
   }
 }
+
+/* Project groups keep navigation readable across many working directories. */
+.new-project-button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 9px;
+  margin: 10px 0 7px;
+  padding: 10px;
+  border: 1px solid var(--line);
+}
+.project-list {
+  height: 44%;
+  min-height: 140px;
+  overflow: auto;
+  flex-shrink: 0;
+  padding-bottom: 6px;
+}
+.project-group {
+  margin-bottom: 8px;
+}
+.project-row {
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+  min-width: 0;
+}
+.project-row:hover,
+.project-row.current {
+  background: var(--hover);
+}
+.project-toggle {
+  flex: 1;
+  min-width: 0;
+  gap: 7px;
+  padding: 9px 4px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.project-toggle > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-toggle > svg {
+  flex-shrink: 0;
+}
+.project-toggle .expanded {
+  transform: rotate(90deg);
+}
+.project-actions {
+  display: flex;
+  flex-shrink: 0;
+}
+.project-actions button {
+  padding: 5px 4px;
+  color: var(--muted);
+}
+.project-actions button:hover {
+  color: var(--text);
+}
+.project-conversations {
+  margin: 3px 0 0 18px;
+  border-left: 1px solid var(--line);
+  padding-left: 5px;
+}
+.project-conversations .conversation-row {
+  padding: 0 3px;
+  gap: 0;
+  margin-bottom: 2px;
+  align-items: center;
+}
+.conversation-open {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 9px 7px;
+}
+.conversation-open > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-conversations .conversation-row > button:not(.conversation-open) {
+  padding: 4px;
+  color: var(--muted);
+}
+.project-empty {
+  font-size: 12px;
+  padding: 7px;
+  margin: 0;
+}
+.warning-banner {
+  margin: 5px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid #b68b36;
+  padding: 8px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  max-height: 120px;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.warning-banner summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.warning-banner p {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}

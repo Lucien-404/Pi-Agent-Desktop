@@ -10,7 +10,7 @@ const root = await mkdtemp(join(tmpdir(), "Pi 恢复 验证 ")),
 await mkdir(cwd);
 await mkdir(agent);
 await writeFile(join(cwd, "version.txt"), "zero");
-let app, page;
+let app, page, child;
 const launch = async () => {
   app = await electron.launch({
     args: [resolve(".")],
@@ -22,6 +22,7 @@ const launch = async () => {
       PI_DESKTOP_OFFLINE: "1",
     },
   });
+  child = app.process();
   page = await app.firstWindow();
   await page.waitForFunction(() => !!window.desktop);
 };
@@ -79,8 +80,9 @@ try {
       }),
     );
     const exitCode = await new Promise((resolve, reject) => {
-      const process = app.process();
-      if (process.exitCode !== null) return resolve(process.exitCode);
+      const process = child;
+      if (process.exitCode !== null || process.signalCode !== null)
+        return resolve(process.exitCode ?? process.signalCode);
       const timer = setTimeout(
         () => reject(new Error("Did not crash at " + phase)),
         10000,
@@ -91,7 +93,10 @@ try {
       });
     });
     assert.notEqual(exitCode, 0);
-    await app.close().catch(() => {});
+    // SIGKILL can finish before Playwright observes the close request. Do not
+    // wait for a second exit/close from an already-terminated test process.
+    if (child.exitCode === null && child.signalCode === null)
+      await app.close().catch(() => {});
     await launch();
     const journals = await call("recovery.list");
     assert.equal(journals.length, 1);
@@ -135,5 +140,6 @@ try {
     JSON.stringify({ root, phases: results }, null, 2),
   );
 } finally {
-  await app?.close().catch(() => {});
+  if (app && child.exitCode === null && child.signalCode === null)
+    await app.close().catch(() => {});
 }

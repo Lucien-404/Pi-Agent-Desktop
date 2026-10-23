@@ -135,8 +135,8 @@ export function AgentPanel({
               </button>
             </div>
             <p className="muted">
-              保存与激活分开；未选能力写为 []。全局/项目配置省略 tools 或 skills
-              表示继承，省略扩展/MCP 表示无。
+              保存与激活分开。能力字段省略表示不限制（全部勾选）；显式 []
+              表示全部禁用。项目信任仍需单独授权。
             </p>
             <div className="agent-fields">
               <label>
@@ -216,7 +216,7 @@ export function AgentPanel({
                           mcp: "MCP 服务",
                         }[field]
                       }
-                      {values === undefined ? " · 省略（按兼容语义）" : ""}
+                      {values === undefined ? " · 不限制" : ""}
                     </legend>
                     {choices?.length ? (
                       choices.map((name) => (
@@ -224,6 +224,7 @@ export function AgentPanel({
                           <input
                             type="checkbox"
                             checked={
+                              values === undefined ||
                               values?.includes(name) ||
                               values?.includes("*") ||
                               false
@@ -233,14 +234,19 @@ export function AgentPanel({
                                 field,
                                 e.target.checked
                                   ? [
-                                      ...(values ?? []).filter(
-                                        (n) => n !== "*",
-                                      ),
-                                      name,
+                                      ...new Set([
+                                        ...(values === undefined ||
+                                        values.includes("*")
+                                          ? (choices ?? [])
+                                          : values),
+                                        name,
+                                      ]),
                                     ]
-                                  : (values ?? []).filter(
-                                      (n) => n !== name && n !== "*",
-                                    ),
+                                  : (values === undefined ||
+                                    values.includes("*")
+                                      ? (choices ?? [])
+                                      : values
+                                    ).filter((n) => n !== name),
                               )
                             }
                           />
@@ -250,6 +256,9 @@ export function AgentPanel({
                     ) : (
                       <span className="muted">未发现可用项</span>
                     )}
+                    <button onClick={() => update(field, undefined)}>
+                      不限制
+                    </button>
                     <button onClick={() => update(field, [])}>全部不选</button>
                   </fieldset>
                 );

@@ -247,8 +247,8 @@ function toAllowedSet(names: string[] | null): Set<string> | null {
 }
 
 /**
- * Resolve the final active third-party tool set for a profile (strict
- * allowlist). See the file header for the semantics.
+ * Resolve the final active third-party tool set. Desktop: omitted fields are
+ * unrestricted; explicit lists (including empty) restrict their own domain.
  */
 export function resolveToolDomains(
   profile: AgentProfile,
@@ -256,9 +256,9 @@ export function resolveToolDomains(
 ): ResolvedToolDomains {
   // ---------------------------------------------------- extension domain
   let extNames: string[];
-  if (profile.extensions === undefined || profile.extensions.length === 0) {
+  if (profile.extensions?.length === 0) {
     extNames = [];
-  } else if (isWildcard(profile.extensions)) {
+  } else if (profile.extensions === undefined || isWildcard(profile.extensions)) {
     extNames = [...index.extension.keys()];
   } else {
     const allowed = new Set(profile.extensions);
@@ -269,9 +269,9 @@ export function resolveToolDomains(
 
   // --------------------------------------------------------- MCP domain
   let mcpNames: string[];
-  if (profile.mcp === undefined || profile.mcp.length === 0) {
+  if (profile.mcp?.length === 0) {
     mcpNames = [];
-  } else if (isWildcard(profile.mcp)) {
+  } else if (profile.mcp === undefined || isWildcard(profile.mcp)) {
     mcpNames = [...index.mcp.keys()];
   } else {
     const allowed = new Set(profile.mcp);

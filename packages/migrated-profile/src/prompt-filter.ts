@@ -162,11 +162,12 @@ export function registrationSnapshot(profile: AgentProfile): RegistrationSnapsho
 }
 
 /**
- * `undefined` / `[]` ⇒ nothing registered (empty set);
- * `["*"]` ⇒ unrestricted (`null`).
+ * Desktop: `undefined` / `["*"]` ⇒ unrestricted (`null`);
+ * `[]` ⇒ nothing registered (empty set).
  */
 function listToSet(list: string[] | undefined): Set<string> | null {
-  if (list === undefined || list.length === 0) return new Set();
+  if (list === undefined) return null;
+  if (list.length === 0) return new Set();
   if (list.includes("*")) return null;
   return new Set(list);
 }

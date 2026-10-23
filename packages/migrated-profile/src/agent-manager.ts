@@ -150,12 +150,6 @@ export class AgentManager {
           );
           continue;
         }
-        if (extName === "pi-mcp-adapter" && profile.mcp === undefined) {
-          warnings.push(
-            `"pi-mcp-adapter"'s tools are now governed by the \`mcp\` field: add e.g. \`mcp: ["<server>"]\` to expose only the servers you want, or \`mcp: []\` to disable all MCP tools.`,
-          );
-          continue;
-        }
         if (!known.has(extName)) {
           warnings.push(
             `extension "${extName}" is not currently loaded (its agent-scoped capability will be inert). ` +
@@ -439,8 +433,8 @@ export class AgentManager {
   private applyCapabilityRestrictions(profile: AgentProfile | null, notify = true): void {
     this.skillManager.setAllowed(profile?.skills ?? null);
     this.extensionManager.setDomainsAllowed(
-      profile ? profile.extensions ?? [] : null,
-      profile ? profile.mcp ?? [] : null,
+      profile?.extensions ?? null,
+      profile?.mcp ?? null,
       notify,
     );
   }

@@ -60,6 +60,7 @@ pi-agent-desktop/
 │   ├── main.tsx                      # React 工作区、项目/对话/消息、菜单、导航操作、布局与快捷键
 │   ├── state.ts                      # Zustand 页面状态、快照接收、编辑标签、API 和错误展示入口
 │   ├── agent-status.ts               # 原生工作状态文案和 pi-subagents RPC widget 有界文本转换
+│   ├── Projects.tsx                  # 项目命名/目录选择、折叠项目与对话导航
 │   ├── Panels.tsx                    # Agent 配置/权限表单、运行时设置和项目设置
 │   ├── Editor.tsx                    # 懒加载 Monaco、Worker、文本编辑/Diff、主题与行号定位
 │   ├── Terminal.tsx                  # xterm/FitAddon、终端标签/输出缓存/输入与选中输出入草稿
@@ -134,6 +135,7 @@ pi-agent-desktop/
 │   ├── icons.mjs                     # 官网矢量生成本地 PNG 与六尺寸 ICO，不访问用户数据
 │   ├── profile-recovery.mjs          # 空会话切换、真实索引漂移自动迁移 UI、跨重启计划与历史保护
 │   ├── optimization.mjs              # 切换计时、技能/widget、授权 UI、主题选项与删除保护/重启
+│   ├── desktop-updates.mjs           # 项目侧栏、缺省权限、MCP 降级、默认模型重启与实际扩展隔离专项
 │   ├── agent-status.mjs              # 原生状态/RPC widget、真实工具、取消/项目隔离与六种主题尺寸
 │   ├── integration.mjs               # 真实 Electron typed API 的项目/聊天/树/Git/Profile/协调集成
 │   ├── e2e.mjs                       # 实际窗口交互、搜索、编辑器、终端、主题/尺寸截图和重启
@@ -165,6 +167,9 @@ pi-agent-desktop/
         ├── optimization-packaged.json # 打包 exe 的相同专项及被测路径
         ├── optimization-packaged-e2e.json # 0.1.3 直接运行打包程序的完整 UI 验证，非安装验收
         ├── optimization-artifact.json # 0.1.3 包大小/SHA/签名与打包验证信息
+        ├── desktop-updates.json      # 0.1.5 项目侧栏/默认权限/MCP 降级/默认模型及实际扩展隔离专项
+        ├── desktop-updates-packaged.json # 0.1.5 直接运行打包 exe 的同组 8 项专项
+        ├── desktop-updates-artifact.json # 0.1.5 大小/SHA/签名/分发文件哈希与打包验证
         ├── agent-status.json         # 源码的原生状态/RPC UI 专项及截图清单
         ├── agent-status-packaged.json # 打包 exe 的原生状态专项
         ├── agent-status-artifact.json # 0.1.4 安装包大小/SHA/签名与打包验证信息
@@ -180,6 +185,7 @@ pi-agent-desktop/
         ├── installed-e2e.json        # 安装版 UI、搜索、主题/尺寸、终端及重启结果
         ├── artifact.json             # 安装包大小/SHA-256/签名状态及锁文件哈希等交付信息
         └── screenshots/
+            ├── desktop-updates-*.png # 0.1.5 可展开多项目及六种主题尺寸
             ├── agent-status-*.png    # 待命/思考/工具与六种主题尺寸的状态 UI
             ├── 1280-800-dark.png     # 1280×800 深色主题窗口验收截图
             ├── 1280-800-light.png    # 1280×800 浅色主题窗口验收截图
@@ -295,6 +301,7 @@ node scripts/installer-smoke.mjs
 | `PI_DESKTOP_OFFLINE=1`        | 启用测试 Provider，仍走真实 Pi loop/hook/工具；正常产品默认不开启                |
 | `PI_CODING_AGENT_DIR`         | SDK/迁移发现使用的 agentDir；由 adapter 或测试 runner 设置，勿指向真实凭据做测试 |
 | `PI_DESKTOP_TEST_NO_DIALOG=1` | 离线测试时跳过运行任务的退出确认；不是一般权限放行                               |
+| `PI_DESKTOP_EXTENSION_ROOT` | 仅 desktop-updates 专项可选的已安装扩展源码目录；测试仍隔离 HOME/agentDir 并使用离线模型，不读取该目录以外的用户配置 |
 | `PI_DESKTOP_EXE`              | integration/e2e 改为启动安装 exe，并写入 installed-\* 报告                       |
 | `PI_DESKTOP_PROBE_ROOT`       | --runtime-probe 的临时文件、SQLite 和结果目录                                    |
 | `PI_DESKTOP_FAIL_PHASE`       | 仅 offline 下在指定恢复阶段抛出失败，测试正常补偿                                |
@@ -303,7 +310,7 @@ node scripts/installer-smoke.mjs
 ## 必须保留的迁移与权限语义
 
 - 修改相邻插件时的正确方式是只读参考，在本仓库迁移副本内适配；不改 `../pi-agent-profile`、`../pi-web-ui-server` 或全局 Pi。保留许可证、来源和相关原测试。
-- Profile 省略 tools/skills 保留原继承语义，显式 `[]` 表示无；extensions/mcp 省略或空数组均无授权。新建表单四类能力写出显式清单，不能把 null/非法字段悄悄转成放行。
+- 按 0.1.5 用户要求，Profile 四类能力 tools/skills/extensions/mcp 省略均表示不限制，显式 `[]` 表示无；项目信任门控仍独立生效。新建表单四类能力写出显式清单，不能把 null/非法字段悄悄转成放行。
 - 保存与激活分开；会话 resume 使用已激活快照，源配置缺失/非法时 fail closed，不能自动退回“默认 Pi”扩大权限。private A→B→A、shared 延续及压缩归属必须保留。
 - 扩展模块导入与 MCP 连接之前就完成选择；只在 UI 隐藏工具或仅过滤一次 schema 不足以隔离。选中 MCP/扩展的实际执行成功与未选资源不可达要同时测试，不能以禁用所有 custom tools 代替验证。
 - SDK tools 白名单可能删除 custom registry；保留已选 custom 定义，再由 Profile 限制活动 schema、提示词和执行。Pi 1.2 的 Provider 上下文需通过公开接口适配，无法安装最终请求边界时拒绝运行。

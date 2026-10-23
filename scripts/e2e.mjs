@@ -47,7 +47,7 @@ try {
   await call("settings.save", { settings: { activeProject: p.id } });
   await page.reload();
   await page.waitForFunction(
-    (id) => document.querySelector('[aria-label="当前项目"]').value === id,
+    (id) => document.querySelector(".breadcrumb")?.dataset.projectId === id,
     p.id,
   );
   await page.keyboard.press("Control+n");
@@ -146,9 +146,8 @@ try {
       assert.equal(overflow, false);
       if (width >= 1440) {
         const aligned = await page.evaluate(() => {
-          const boxes = [".project-picker", ".pane-tabs", ".file-tabs"].map(
-            (selector) =>
-              document.querySelector(selector).getBoundingClientRect(),
+          const boxes = [".pane-tabs", ".file-tabs"].map((selector) =>
+            document.querySelector(selector).getBoundingClientRect(),
           );
           return boxes.every(
             (box) =>
@@ -158,7 +157,7 @@ try {
         });
         assert(
           aligned,
-          "sidebar, chat and file toolbars share the same baseline and height",
+          "chat and file toolbars share the same baseline and height",
         );
       }
       const path = `docs/evidence/screenshots/${width}-${height}-${theme}.png`;

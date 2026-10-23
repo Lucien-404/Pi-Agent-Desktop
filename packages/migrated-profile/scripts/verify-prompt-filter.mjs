@@ -184,7 +184,7 @@ function anchorFor(activeNames) {
 
 // 8) registrationSnapshot semantics.
 {
-  expect("extensions absent ⇒ empty source set", ABSENT_EXT.extensions.size === 0);
+  expect("extensions absent ⇒ unrestricted source set", ABSENT_EXT.extensions === null && ABSENT_EXT.mcp === null);
   expect("extensions [] ⇒ empty source set", NO_EXT.extensions.size === 0);
   expect("extensions [x] ⇒ exact source set", WITH_PI_AGENT.extensions.has("pi-agent") && WITH_PI_AGENT.extensions.size === 1);
   expect("wildcard ⇒ null set", WILD.extensions === null && WILD.mcp === null);

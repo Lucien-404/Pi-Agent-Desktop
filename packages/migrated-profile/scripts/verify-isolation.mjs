@@ -24,7 +24,7 @@ process.env.PI_CODING_AGENT_DIR = join(root, "agent");
 const profileDir = join(root, ".pi", "profiles");
 mkdirSync(profileDir, { recursive: true });
 const profile = (name, extra = {}) => ({ name, description: name, systemPrompt: `IDENTITY_${name}`,
-  history: "private", source: "project", filePath: join(profileDir, `${name}.md`), ...extra });
+  history: "private", extensions: [], mcp: [], source: "project", filePath: join(profileDir, `${name}.md`), ...extra });
 const builtin = (name) => ({ name, description: name, sourceInfo: { source: "builtin", path: `<builtin:${name}>` } });
 const ext = (name, owner) => ({ name, description: name, sourceInfo: { source: "extension", path: join(root, "extensions", owner, "index.ts") } });
 const user = (content, timestamp = Date.now()) => ({ role: "user", content, timestamp });
@@ -111,7 +111,7 @@ try {
     manager.state.setDiscovery({ agents: [profile("a", { tools: ["read"] })], invalid: [], globalDir: "", projectDir: null });
     await manager.activate("a", h.ctx);
     const oldKey = manager.state.getContextKey();
-    writeFileSync(join(profileDir, "a.md"), "---\nname: a\ndescription: changed\nhistory: private\ntools: []\n---\nnew prompt");
+    writeFileSync(join(profileDir, "a.md"), "---\nname: a\ndescription: changed\nhistory: private\ntools: []\nextensions: []\nmcp: []\n---\nnew prompt");
     manager.load(root); manager.reconcileTools();
     assert.equal(manager.getCurrentProfile().systemPrompt, "IDENTITY_a"); assert.deepEqual(h.active, ["read"]);
     assert.equal((await manager.reload(h.ctx, new Set())).ok, true);
@@ -205,8 +205,8 @@ try {
   test("MCP/extension wildcard scopes do not authorize the other prompt domain", () => {
     const tools = [ext("alpha_probe", "alpha"), ext("server_scan", "pi-mcp-adapter")];
     const index = buildAnchorIndex(tools, [], tools.map((t) => t.name), ["server"]);
-    assert.equal(filterForeignPrompt("use alpha_probe", index, registrationSnapshot({ mcp: ["*"] })).trim(), "");
-    assert.equal(filterForeignPrompt("use server_scan", index, registrationSnapshot({ extensions: ["*"] })).trim(), "");
+    assert.equal(filterForeignPrompt("use alpha_probe", index, registrationSnapshot({ mcp: ["*"], extensions: [] })).trim(), "");
+    assert.equal(filterForeignPrompt("use server_scan", index, registrationSnapshot({ extensions: ["*"], mcp: [] })).trim(), "");
     assert.equal(filterForeignPrompt("use server_scan", index, registrationSnapshot({ mcp: ["server"] })), "use server_scan");
     assert.equal(mcpServerOwnerOf("a_scan", ["a", "a-mcp"]), null);
     const unknown = buildToolDomainIndex([{ name: "sdk_tool", sourceInfo: { source: "sdk", path: "<sdk:tool>" } }], []);
@@ -534,7 +534,7 @@ try {
 
   await asyncTest("legacy empty model fields activate using the first baseline, never the previous agent model", async () => {
     for (const value of ["", " ", '""', "''", '"   "', "null", "~", "# follow the default"]) {
-      const parsed = parseAgentFile(`---\nname: blank-model\ndescription: compatible\nmodel: ${value}\ntools: [read]\nskills: []\n---\nBODY`, "blank.md", "user");
+      const parsed = parseAgentFile(`---\nname: blank-model\ndescription: compatible\nmodel: ${value}\ntools: [read]\nskills: []\nextensions: []\nmcp: []\n---\nBODY`, "blank.md", "user");
       assert.deepEqual(parsed.errors, []); assert.equal(parsed.profile.model, undefined);
       const h = harness(), manager = new AgentManager(h.pi);
       manager.state.setDiscovery({ agents: [profile("other-model", { model: "test/other" }), parsed.profile], invalid: [], globalDir: "", projectDir: null });

@@ -1,13 +1,13 @@
 {
-  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi lifecycle 7taJba",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi lifecycle EDuteU",
   "conversations": 8,
   "idleHostCap": 4,
   "observedHosts": 4,
   "workingSetKB": [
-    165572,
-    162564,
-    162568,
-    165568
+    162496,
+    161504,
+    161628,
+    162748
   ],
   "crashResume": true,
   "staleRevisionRejected": true,

@@ -22,6 +22,8 @@ node-pty 1.1.0 的官方 Windows N-API prebuild 已在 Electron 验证可用。�
 
 ## 隔离边界
 
+0.1.5：进一步确认 pi-subagents 的 fleet 状态初始化在 RPC 也注册终端监听，先前只覆盖 widget 分支的测试不足。桌面现遵循 RPC 的空终端监听契约，终端装饰组件降级警告、交互 custom 继续拒绝。隔离 HOME/agentDir 下实际安装的 pi-subagents/pi-mcp-adapter 启动与离线发送通过，未读取用户认证。MCP 连通性失败只停用失败服务工具；非法策略/配置与信任要求继续阻断。
+
 0.1.4：只读核对用户 Pentest 配置及已安装扩展源码，配置选中 pi-subagents / pi-mcp-adapter；pi-subagents 0.78.0 在 ctx.mode=rpc 时使用结构化文本 widget，在 json 下会选择 TUI factory。桌面绑定改为官方 RPC 模式，UI 仍为应用自身的 typed IPC 桥，不启动 Pi CLI。zen-tui 1.1.0 / pi-zenbar 的 session_start 已限定 mode=tui，非此报错的启动路径。其工作状态语义通过 SDK 事件独立实现，不复制终端绘制组件。自动化测试只加载临时等价分支 fixture，不执行用户扩展或使用真实凭据；不保证所有第三方版本/交互 TUI 兼容。
 
 独立 Host 是生命周期边界，并非 OS 安全沙箱。允许的 shell 或第三方扩展本身可以读取文件/网络。外部 CLI 不遵守应用租约，文件指纹用于检测已发生的外部改写；不承诺阻止外部写入。自动测试均离线、临时 agentDir；尚未进行付费模型人工验收。

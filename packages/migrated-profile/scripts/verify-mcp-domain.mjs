@@ -74,11 +74,11 @@ const IDA_DIRECT = [
 const ALL_EXT = ["myext_do_thing", "other_scan_url", "pi-agent_init", "acme_tool", "single_tool"];
 const ALL_MCP = ["mcp", "mcpScript", ...IDA_DIRECT, "searxng_web_search"];
 
-// 1) Missing fields ⇒ strict allowlist ⇒ NOTHING third-party is active.
+// Desktop policy: missing fields are unrestricted; explicit [] still denies.
 {
-  const r = run("absent extensions + absent mcp (strict default)", {});
-  expect("no mcp tools", r.mcp, []);
-  expect("no extension tools", r.extension, []);
+  const r = run("absent extensions + absent mcp (unrestricted)", {});
+  expect("all mcp tools", r.mcp, ALL_MCP);
+  expect("all extension tools", r.extension, ALL_EXT);
 }
 
 // 2) Explicit empty list ⇒ also nothing.
@@ -90,14 +90,14 @@ const ALL_MCP = ["mcp", "mcpScript", ...IDA_DIRECT, "searxng_web_search"];
 
 // 3) extensions: ["*"] ⇒ every extension tool, still no MCP.
 {
-  const r = run('extensions: ["*"] (wildcard)', { extensions: ["*"] });
+  const r = run('extensions: ["*"] (wildcard)', { extensions: ["*"], mcp: [] });
   expect("all ext", r.extension, ALL_EXT);
   expect("no mcp", r.mcp, []);
 }
 
 // 4) mcp: ["*"] ⇒ every MCP tool, still no extensions.
 {
-  const r = run('mcp: ["*"] (wildcard)', { mcp: ["*"] });
+  const r = run('mcp: ["*"] (wildcard)', { mcp: ["*"], extensions: [] });
   expect("all mcp", r.mcp, ALL_MCP);
   expect("no ext", r.extension, []);
 }
@@ -105,7 +105,7 @@ const ALL_MCP = ["mcp", "mcpScript", ...IDA_DIRECT, "searxng_web_search"];
 // 5) mcp: [ida-pro-mcp] ⇒ only that server (all prefix modes) + infra,
 //    unattributable adapter tools are dropped.
 {
-  const r = run("mcp: [ida-pro-mcp] (all prefix modes)", { mcp: ["ida-pro-mcp"] });
+  const r = run("mcp: [ida-pro-mcp] (all prefix modes)", { mcp: ["ida-pro-mcp"], extensions: [] });
   expect("ida only, unscoped gateway disabled", r.mcp, IDA_DIRECT);
   expect("no ext", r.extension, []);
 }

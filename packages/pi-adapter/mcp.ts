@@ -37,6 +37,7 @@ export async function connectMcp(
 ) {
   const clients: McpClient[] = [];
   const tools: ToolDefinition[] = [];
+  const warnings: string[] = [];
   const names = allowed.includes("*") ? Object.keys(config) : allowed;
   const normalized = new Set<string>();
   try {
@@ -44,8 +45,19 @@ export async function connectMcp(
       if (!/^[\w-]+$/.test(name) || normalized.has(name.replace(/-/g, "_")))
         throw new Error(`MCP 名称非法或有歧义：${name}`);
       normalized.add(name.replace(/-/g, "_"));
+      if (config[name] === undefined) {
+        warnings.push(
+          `MCP ${name} 尚未配置，已停用该服务的工具；其他能力仍可使用。`,
+        );
+        continue;
+      }
       const spec = serverSchema.parse(config[name]);
-      if (spec.enabled === false) throw new Error(`MCP ${name} 未启用`);
+      if (spec.enabled === false) {
+        warnings.push(
+          `MCP ${name} 未启用，已停用该服务的工具；其他能力仍可使用。`,
+        );
+        continue;
+      }
       const client = new McpClient({
         name: "pi-agent-desktop",
         version: "0.1.0",
@@ -55,25 +67,54 @@ export async function connectMcp(
       const expandMap = (map?: Record<string, string>) =>
         map &&
         Object.fromEntries(Object.entries(map).map(([k, v]) => [k, expand(v)]));
-      if (spec.command)
-        await client.connect(
-          new StdioTransport({
-            command: expand(spec.command),
-            args: spec.args?.map(expand),
-            cwd: spec.cwd || cwd,
-            env: expandMap(spec.env),
-            stderr: "pipe",
+      const command = spec.command && expand(spec.command);
+      const args = spec.args?.map(expand);
+      const env = expandMap(spec.env);
+      const headers = expandMap(spec.headers);
+      if (!command && !spec.url)
+        throw new Error(`MCP ${name} 缺少 command / url`);
+      let listed: Awaited<ReturnType<McpClient["listTools"]>>;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const initialize = async () => {
+          if (command)
+            await client.connect(
+              new StdioTransport({
+                command,
+                args,
+                cwd: spec.cwd || cwd,
+                env,
+                stderr: "pipe",
+              }),
+            );
+          else if (spec.url)
+            await client.connect(
+              new StreamableHttpTransport({
+                url: spec.url,
+                headers,
+              }),
+            );
+          return client.listTools();
+        };
+        listed = await Promise.race([
+          initialize(),
+          new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(
+              () => reject(new Error("MCP initialization timeout")),
+              8000,
+            );
           }),
+        ]);
+      } catch {
+        await client.close().catch(() => {});
+        warnings.push(
+          `MCP ${name} 连接失败，已停用该服务的工具；Agent 已继续切换。启动服务后重新激活此 Agent 即可重连。`,
         );
-      else if (spec.url)
-        await client.connect(
-          new StreamableHttpTransport({
-            url: spec.url,
-            headers: expandMap(spec.headers),
-          }),
-        );
-      else throw new Error(`MCP ${name} 缺少 command / url`);
-      for (const tool of await client.listTools()) {
+        continue;
+      } finally {
+        clearTimeout(timer);
+      }
+      for (const tool of listed) {
         if (!/^\w+$/.test(tool.name))
           throw new Error(`MCP 工具名称暂不支持：${tool.name}`);
         const toolName = `mcp__${name.replace(/-/g, "_")}__${tool.name}`;
@@ -100,6 +141,7 @@ export async function connectMcp(
     }
     return {
       tools,
+      warnings,
       close: async () => {
         await Promise.allSettled(clients.map((c) => c.close()));
       },

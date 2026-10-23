@@ -37,8 +37,7 @@ interface ParsedFile {
  *
  * Accepts either a YAML list (`skills:\n  - a\n  - b`) or a comma-separated
  * string (`skills: a, b`). Returns:
- *   - `undefined` when the field is absent (domain-dependent: unrestricted for
- *     `skills`, all-builtin for `tools`, none for `extensions` / `mcp`)
+ *   - `undefined` when the field is absent (desktop: unrestricted in all domains)
  *   - `[]`        when present but empty     (=> "explicitly none")
  *   - `string[]`  otherwise
  */

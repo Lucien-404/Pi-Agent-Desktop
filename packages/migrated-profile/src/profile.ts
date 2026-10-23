@@ -34,10 +34,8 @@ export type AgentSource = "user" | "project";
 /**
  * A validated Agent Profile.
  *
- * `skills` is `undefined` when the profile does not declare it (meaning
- * "inherit / unrestricted"). `extensions` / `mcp` are `undefined` when the
- * profile does not declare them (meaning "none" — strict allowlist); they are an
- * *empty array* when explicitly declared empty (same meaning, "none").
+ * Desktop adaptation: omitted capability fields are unrestricted. Explicit
+ * empty arrays deny that capability domain. Project trust remains independent.
  */
 export interface AgentProfile {
   /** Shared conversation by default; private resumes a configuration-specific partition. */
@@ -59,7 +57,7 @@ export interface AgentProfile {
   /**
    * Third-party *extension packages* (extension package ids, e.g.
    * "pi-mcp-adapter"). Strict allowlist:
-   *   - absent / `[]` ⇒ no third-party extension tools are active;
+   *   - absent / `["*"]` ⇒ every discovered extension; `[]` ⇒ none;
    *   - `["pkg"]`     ⇒ exactly that package's tools (auto-activated);
    *   - `["*"]`       ⇒ every loaded extension (unrestricted).
    * MCP servers are NOT matched here — declare them in `mcp`.
@@ -70,7 +68,7 @@ export interface AgentProfile {
    * "ida-pro-mcp"). Controls the whole MCP tool domain (per-server direct
    * tools and namespace proxies). The unscoped gateway/mcpScript are enabled
    * only with a wildcard. Strict allowlist:
-   *   - absent / `[]` ⇒ all MCP tools disabled (agent unaware of MCP);
+   *   - absent / `["*"]` ⇒ every configured server; `[]` ⇒ none;
    *   - `["srv"]`     ⇒ only attributed tools of that server stay active;
    *   - `["*"]`       ⇒ every configured server (unrestricted).
    */

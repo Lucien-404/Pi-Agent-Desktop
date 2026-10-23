@@ -4,7 +4,7 @@ The desktop activity presentation independently uses Pi SDK events, with zen-tui
 
 public/pi.svg is the Pi favicon downloaded from https://pi.dev/favicon.svg on 2026-10-22, attributed to Earendil Inc. and Pi contributors. The website identifies its content as MIT licensed. public/pi-app.png and build/icon.ico adapt that mark onto a desktop icon background; scripts/icons.mjs reproduces these assets. This independently developed desktop application is not presented as an official Earendil product.
 
-packages/migrated-profile is a local copy of pi-agent-profile-manager 0.5.1 (MIT), from ../pi-agent-profile/src and scripts. Its LICENSE is retained. Adaptations are confined to this repository.
+packages/migrated-profile is a local copy of pi-agent-profile-manager 0.5.1 (MIT), from ../pi-agent-profile/src and scripts. Its LICENSE is retained. Adaptations are confined to this repository. The 0.1.5 desktop policy makes omitted capability fields unrestricted, while explicit empty lists remain denied; migrated regression fixtures distinguish these cases.
 
 packages/migrated-web contains pi-web-ui-server 0.3.2 tree, Git and session-options algorithms and test sources (MIT), copied from ../pi-web-ui-server. Its LICENSE is retained.
 

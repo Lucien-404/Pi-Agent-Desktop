@@ -1,0 +1,16 @@
+{
+  "generatedAt": "2026-10-23T09:21:48.652889+00:00",
+  "version": "0.1.5",
+  "installer": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.5.exe",
+  "bytes": 132542341,
+  "sha256": "b2d573db611a6e1ffe7bbbd8e2947956896fc0648f5c4070f6c7e8c53d0a2cfa",
+  "signature": "NotSigned",
+  "lockfileSha256": "6c181970e809ae0a86cd1d96f86c7b2b470d606292436db02c16ac6eb91dfef1",
+  "bundlesMatch": true,
+  "matchedFiles": 48,
+  "packagedRuntime": true,
+  "packagedDesktopUpdates": true,
+  "installed": false,
+  "uninstalled": false,
+  "limitation": "Direct packaged-executable verification only. User credentials and original configuration were not used. Commercial providers and real background subagent jobs were not exercised; historical 0.1.2 registration was not changed."
+}

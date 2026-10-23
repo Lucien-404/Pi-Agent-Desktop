@@ -263,10 +263,10 @@ export function selectResources(
     extensionPaths: choose(
       resources.extensions,
       profile ? profile.extensions : [],
-      false,
+      true,
     ),
     skillPaths: choose(resources.skills, profile?.skills, true),
-    mcp: profile?.mcp ?? [],
+    mcp: profile ? (profile.mcp ?? [...resources.mcp]) : [],
   };
 }
 

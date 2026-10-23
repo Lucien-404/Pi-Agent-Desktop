@@ -79,6 +79,7 @@ try {
   await page
     .locator(".conversation-row")
     .filter({ hasText: "导入会话" })
+    .locator(".conversation-open")
     .click();
   await page.getByLabel("消息输入").waitFor();
   const graphStart = performance.now();

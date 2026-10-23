@@ -19,6 +19,7 @@ jobs:
       - run: npm run test:integration
       - run: npm run test:profile-recovery
       - run: npm run test:optimization
+      - run: npm run test:desktop-updates
       - run: npm run test:agent-status
       - run: npm run test:e2e
       - run: node scripts/recovery.mjs

@@ -19,6 +19,10 @@ export async function offlineRuntime(agentDir: string) {
   const core = createFauxCore({
     api: "openai-completions",
     provider: "desktop-offline",
+    models: [
+      { id: "faux-1", name: "Faux Model", reasoning: true },
+      { id: "faux-2", name: "Faux Alternate", reasoning: true },
+    ],
   });
   const requests: unknown[] = [];
   let slow = false;

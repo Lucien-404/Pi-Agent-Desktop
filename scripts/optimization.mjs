@@ -152,7 +152,7 @@ try {
         snap = await call("host.snapshot", { conversationId: conversation.id });
         await writeFile(
           join(agentDir, "extensions/component.ts"),
-          `export default pi=>pi.on('session_start',(_e,ctx)=>ctx.ui.setWidget('test',()=>({render:()=>[]})));`,
+          `export default pi=>pi.on('session_start',(_e,ctx)=>ctx.ui.custom(()=>({render:()=>[]})));`,
         );
         await writeFile(
           join(agentDir, "profiles/Component.md"),
@@ -245,7 +245,7 @@ try {
             )) !== theme
           )
             await page.getByTitle("切换主题").click();
-          for (const label of ["当前项目", "模型", "Agent"]) {
+          for (const label of ["模型", "Agent"]) {
             const colors = await page
               .getByLabel(label, { exact: true })
               .locator("option")
@@ -417,12 +417,14 @@ try {
             path: join(dataDir, "state.sqlite"),
           },
         );
-        await page.getByLabel("删除当前项目", { exact: true }).click();
+        await page
+          .getByLabel(`删除项目 ${project.name}`, { exact: true })
+          .click();
         await page
           .getByRole("button", { name: "确认删除项目", exact: true })
           .click();
         await page.waitForFunction(
-          () => document.querySelector('[aria-label="当前项目"]').value === "",
+          () => !document.querySelector(".breadcrumb")?.dataset.projectId,
         );
         assert.equal((await call("projects.list")).length, 0);
         assert.equal(
