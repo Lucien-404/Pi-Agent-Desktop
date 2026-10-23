@@ -1,5 +1,25 @@
 # 执行进度
 
+## 0.1.4：桌面原生工作状态与 RPC 扩展兼容（2026-10-23）
+
+- 只读定位 Pentest 选中 pi-subagents/pi-mcp-adapter，未修改用户 Profile、相邻 zen-tui 或全局 Pi。pi-subagents 0.78.0 的 widget 在 RPC 模式输出结构化文本，原桌面的 json 模式会选择 TUI factory；改为官方 RPC UI 绑定。zen-tui/pi-zenbar 本身有 mode=tui 检查，不复制其终端组件。
+- 依据真实 SDK 事件独立实现 ActivityTracker，按 toolCallId 跟踪并行调用；agent_end 不冒充 settled。通过带 generation/sequence 的 agentStatus 事件在原输入区底部与底栏显示待命、思考、回复、准备调用、具体工具、继续处理、重试和整理上下文等阶段。沿用主题与字号、小型指示点，遵守减少动画偏好。
+- setStatus 文本去 ANSI 并受界限约束；状态与 widget 缓存在 Host 快照中，刷新/切换可恢复，未写入 transcript 或 SQLite。pi-subagents 的公开 RPC widget 转为有界可读文字，不显示原始 JSON；自定义交互 TUI 仍明确拒绝。状态事件不覆盖较新的 widget 更新。
+- 新增 3 项 unit（总计 11 项）及 scripts/agent-status.mjs：使用临时等价扩展分支、离线真实 SDK，验证 Pentest fixture 激活、工具真实执行、状态各阶段、取消/失败清理、项目隔离、陈旧 Host 拒绝、RPC widget 和六种主题尺寸。没有执行用户第三方扩展或调用用户凭据。
+- 已通过 npm ci、typecheck/lint、11 unit、M0/迁移、adapter、11 组 integration、原优化/删除专项、10 项 profile-recovery、完整 e2e 和最终原生状态专项（含 live widget 与状态交错）。最终 UI pageErrors=[]，九张状态/主题截图见 agent-status.json。打包证据在本节后续记录；按用户要求只生成安装包，不安装/卸载，不清理旧登记。
+- 0.1.4 最终安装包生成成功：132,535,844 bytes、NotSigned，SHA-256 `350deadfeec80c284bcdf0d66e58709b0beab8abe90d7280b11d2f8fbe559837`。Main/Host/preload 与当前构建哈希匹配；打包程序 SDK/SQLite/PTY 探针、全部 4 项原生状态 UI 专项及六种尺寸主题均通过（agent-status-packaged.json，pageErrors=[]）。未执行安装/卸载，现有登记与用户数据未动。包内文档为打包时状态，之后的验收结果以本报告和 agent-status-artifact.json 为准。
+
+## 0.1.3：Agent 切换、下拉对比度与删除功能（2026-10-23）
+
+- 修复 DefaultResourceLoader 在 inline factories 之后才填充技能列表的顺序差异。预先用公开 loadSkills 解析选中的文件，再交给 Profile 和 resourceLoader；发现目录也沿用 SDK 的递归、symlink 和校验规则。真实缺失的技能继续拒绝激活。
+- 支持文本 setWidget；自定义 TUI widget factory 明确报不支持。UI 方法显式枚举，避免 SDK spread UI context 后丢失 Proxy fallback。通过结构化 invokeResult 将错误 DTO 跨 preload 传给 Renderer，再本地构造异常，保留授权和恢复错误码。
+- 当前 Host 先只读预检目标配置，失败不关闭 writer、不写切换 journal。新 Host 仍重新读取和验证权限。jiti 只缓存迁移源码的转译结果，不缓存配置、凭据或激活权限；保留 Host 重建隔离边界。
+- MCP 项目执行权限仍需明确授权，界面提供取消或“信任项目并切换”；普通授权错误可直接打开项目权限设置。下拉 option/optgroup 显式使用主题背景和正文颜色。
+- 项目选择、设置、对话行和聊天工具栏增加删除入口与确认。deletedAt 隐藏已删除记录，保留 JSONL、草稿备份、journal 和 Git refs；项目删除事务同时隐藏其对话，重加时不恢复旧对话，信任和 Git 同步关闭。运行任务、未完成恢复、项目脏编辑及未知终端状态保持阻断。
+- 新增 scripts/optimization.mjs（npm run test:optimization）覆盖实际 UI 授权、技能、widget、对比度、删除保护和重启；修改前四次为 1420–1462ms，最终源码样本 1132–1200ms，打包样本 1162–1200ms，源码中位数约缩短 17%。仅为本机离线样本，证据见 optimization-baseline.json / optimization.json / optimization-packaged.json。
+- 已通过 npm ci、lint/typecheck、8 个 unit、M0/迁移、adapter、最终源码 11 组 integration、10 项 profile-recovery、e2e 六种尺寸主题、四阶段 SIGKILL 恢复及 lifecycle。最终新增专项的任务/PTY/脏编辑/未完成 journal 删除阻断和冷启动打开并发删除均通过，源码与打包 exe 各有 8 项实际检查。打包 SDK/SQLite/PTY 探针与入口哈希核对通过；不沿用旧 installer.json 宣称新版本安装/卸载通过。
+- 最终 0.1.3 包为 132,531,051 bytes、NotSigned，SHA-256 `28644a2505cdae9ce599cf3fba51329e85b899be86ad9fffe0501d4c847c0a21`。打包 exe 完整 e2e 单独复跑通过，pageErrors=[]；报告见 optimization-packaged-e2e.json。首次在打包仍执行时启动的该项测试 page.reload 超时，清理其测试进程后复跑通过。旧版安装登记未动，新版本安装/卸载未验证。包内文档为打包时状态，后续验收以本报告与 evidence 为准。
+
 ## 0.1.2：修复真实旧索引并移除恢复中心（2026-10-22）
 
 - 用户数据只读核对定位到：同一 conversationId 的索引与 profile journal 指向两个不同且不存在的 JSONL。0.1.1 的路径相等判断与只检查单条 journal 的测试遗漏了这个真实形态；另外还有无 journal 的旧空索引。

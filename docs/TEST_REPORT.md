@@ -1,5 +1,27 @@
 # 首版验证报告
 
+## 0.1.4 桌面原生工作状态（2026-10-23）
+
+`npm run test:agent-status` 使用临时 agentDir/项目/数据目录与离线真实 SDK，不加载用户扩展、不使用用户凭据。测试 fixture 重现 pi-subagents 0.78.0 的 `rpc → 结构化 widget / 非 rpc → TUI factory` 分支，证明切换到 Pentest fixture 后选中的 custom 工具仍可实际执行。只读源码确认 zen-tui/pi-zenbar 在 mode≠tui 时跳过自定义页脚，原报错路径来自所选扩展在 json 模式尝试组件。
+
+专项覆盖真实 SDK thinking/text/toolwait/tools/continuing/idle 事件进入 IPC、工具延时执行时的实际 UI、失败及取消清理、跨项目隔离、陈旧 generation 拒绝；RPC widget 转成可读文本，并验证刷新后恢复及 live widget 与状态更新的交错。六种尺寸主题没有页面溢出，输入框保持可见，pageErrors=[]，截图以 agent-status-* 命名。首次专项发现刷新重用 Host 后未重发 widget，已增加快照缓存；修复后复跑通过。并行工具、SDK settled 边界与协议畸形数据另由 3 个 unit 验证，全部 unit 合计 11 项。
+
+本轮已通过 npm ci、lint/typecheck、11 unit、M0/迁移、adapter、11 组桌面 integration、原优化专项、10 项 profile-recovery、完整 e2e 和最终原生状态专项；九张状态/主题截图见 agent-status.json，pageErrors=[]。工作状态来自 SDK，未以扩展文案伪造工具执行，也没有为兼容关闭权限门控。商业 Provider 和真实第三方后台任务未联调，任意交互 TUI 组件仍不受支持。按用户要求只生成安装包，安装/卸载不执行；最终产物信息及打包程序验证随后记录。以下各版本保留历史结果。
+
+最终产物 `release/Pi Agent Desktop Setup 0.1.4.exe` 为 132,535,844 bytes、NotSigned，SHA-256 `350deadfeec80c284bcdf0d66e58709b0beab8abe90d7280b11d2f8fbe559837`。`agent-status-artifact.json` 记录安装包、锁文件及打包验证结果；Main/Host/preload 哈希匹配当前 out。`packaged-runtime.json` 的 SDK/SQLite/PTY 探针，以及 `agent-status-packaged.json` 的全部 4 项状态/RPC widget/真实工具/取消/隔离/六种主题尺寸 UI 专项通过，pageErrors=[]。这仅为直接启动打包 exe 的隔离测试，不是安装验收；遵照用户要求，未安装、卸载或清理原有登记。包内文档为打包时状态。
+
+## 0.1.3 切换、权限提示、下拉与删除（2026-10-23）
+
+真实 Electron 专项 `npm run test:optimization` 使用临时 agentDir、项目、数据目录与离线 Provider，不读取用户凭据。`optimization-baseline.json` 记录修改前四次切换 1462/1429/1420/1429ms，最终源码为 1200/1179/1191/1132ms，打包 exe 为 1198/1162/1196/1200ms。源码中位数由 1429ms 降至 1185ms，约缩短 17%。这是同机样本，不代表商业 Provider、复杂扩展/MCP 或所有目录规模。
+
+专项已验证嵌套技能发现和显式激活、未知技能不替换 Host 且 JSONL 字节不变、文本 widget 真正显示、组件 widget 明确拒绝并恢复源 Agent、取消授权不启动 MCP、确认信任后才连接并激活；项目/模型/Agent 下拉在深浅主题的选项对比度均 ≥4.5:1。删除覆盖实际确认/取消、归档对话及草稿提示、任务/PTY/脏缓冲/未完成 journal 阻断、原生历史字节保护、journal 保留、重启不重现、目录重加及失效目录删除。冷启动打开与删除并发时，待初始化 Host 会退出，不复活已删除记录。源码和打包 exe 的 8 项专项均通过，见 optimization.json / optimization-packaged.json。
+
+本轮已执行 npm ci、lint/typecheck、8 个 unit、M0（含全部迁移测试）、adapter、11 组桌面 integration、10 项 profile-recovery、六种尺寸主题 e2e、四阶段 SIGKILL recovery。首次 integration 的整条消息 JSON 包含 `v2` 断言失败，未修改该断言，复跑完整 11 组通过；保留该次失败事实，不把一次复跑等同于穷尽竞态。
+
+新版本安装/卸载尚未验证；旧版 0.1.2 的全用户登记和 1223 限制继续保留。后续打包程序的探针/专项只能证明相应 exe，不等价于安装/卸载验收。完整运行边界和未覆盖矩阵继续适用。
+
+最终产物：`release/Pi Agent Desktop Setup 0.1.3.exe`，132,531,051 bytes，NotSigned，SHA-256 `28644a2505cdae9ce599cf3fba51329e85b899be86ad9fffe0501d4c847c0a21`。`optimization-artifact.json` 记录实际产物与锁文件哈希；Main/Host/preload 与当前 out 校验一致。`packaged-runtime.json` 验证该版本 SDK/SQLite/PTY，`optimization-packaged.json` 的 8 项专项及 `optimization-packaged-e2e.json` 的完整界面/六种主题尺寸/Monaco/PTY/重启均通过，pageErrors=[]。首次打包仍在执行时启动的 e2e 在 page.reload 超时，保留该失败事实；清理其测试进程后单独复跑完整通过，没有改断言。历史 installed-e2e.json 保持原安装版报告，新的 win-unpacked 结果另存，避免把直接运行混作安装验收。包内文档为打包时状态。
+
 ## 0.1.2 针对真实遗留数据的修复
 
 本次补上上一版未覆盖的生产形态：conversation 索引与 profile journal 的 sourceFile 已经漂移到不同的缺失路径。只读检查用户数据库确认该对话没有 run journal 或搜索正文；测试重新构造隔离样本，不向用户配置发模型请求、不把用户会话当测试数据。

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { parseDocument } from "yaml";
-import { api, report, useOperations } from "./state";
+import { api, report, useOperations, useApp } from "./state";
 import type { ProfileItem, Resources, Project } from "../packages/contracts";
 export function AgentPanel({
   project,
@@ -280,10 +280,12 @@ export function SettingsPanel({
   project,
   theme,
   onTheme,
+  onDeleteProject,
 }: {
   project?: Project;
   theme: string;
   onTheme: (theme: string) => void;
+  onDeleteProject: (project: Project) => Promise<void>;
 }) {
   const [runtime, setRuntime] = useState<Record<string, unknown>>();
   const [trusted, setTrusted] = useState(project?.trusted ?? false);
@@ -312,13 +314,29 @@ export function SettingsPanel({
               type="checkbox"
               checked={trusted}
               onChange={(e) => {
-                setTrusted(e.target.checked);
+                const nextTrusted = e.target.checked;
+                setTrusted(nextTrusted);
                 void api
                   .invoke("projects.update", {
                     projectId: project.id,
-                    trusted: e.target.checked,
+                    trusted: nextTrusted,
                   })
-                  .catch(report);
+                  .then(() => {
+                    const state = useApp.getState();
+                    const updated = { ...project, trusted: nextTrusted };
+                    state.set({
+                      projects: state.projects.map((p) =>
+                        p.id === project.id ? updated : p,
+                      ),
+                      ...(state.project?.id === project.id
+                        ? { project: updated }
+                        : {}),
+                    });
+                  })
+                  .catch((error) => {
+                    setTrusted(!nextTrusted);
+                    report(error);
+                  });
               }}
             />
             信任 {project.name} 的项目上下文与显式选中的扩展 / MCP
@@ -366,7 +384,7 @@ export function SettingsPanel({
               重新定位目录
             </button>
             <button className="danger" onClick={() => setRemoving(true)}>
-              移除项目索引
+              删除项目
             </button>
           </div>
           <p className="muted">
@@ -375,21 +393,16 @@ export function SettingsPanel({
           </p>
           {removing && (
             <div>
-              <p>仅移除本应用索引，工作目录、原生会话文件和 Git 历史保留。</p>
+              <p>
+                从应用列表删除项目及其全部对话。磁盘上的项目文件、原生会话和 Git
+                历史保留；重新添加目录不会自动恢复已删除对话。请先保存编辑并关闭项目终端。
+              </p>
               <button onClick={() => setRemoving(false)}>取消</button>
               <button
                 className="danger"
-                onClick={() =>
-                  void api
-                    .invoke("projects.update", {
-                      projectId: project.id,
-                      remove: true,
-                    })
-                    .then(() => window.location.reload())
-                    .catch(report)
-                }
+                onClick={() => void onDeleteProject(project).catch(report)}
               >
-                确认移除索引
+                确认删除项目
               </button>
             </div>
           )}

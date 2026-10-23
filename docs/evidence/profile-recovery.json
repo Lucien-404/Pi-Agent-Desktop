@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-10-22T14:47:41.554Z",
-  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 空会话 恢复 UFwb1u",
+  "generatedAt": "2026-10-23T05:18:31.162Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 空会话 恢复 q79SiE",
   "checks": [
     "empty A→B→A persists exact native setup entries and session identity",
     "failed target activation rolls back before first message without blocking project",
@@ -14,8 +14,8 @@
     "missing entry in real chat history refuses empty repair and preserves original bytes"
   ],
   "catalogMilliseconds": [
-    9,
+    10,
     8,
-    7
+    11
   ]
 }

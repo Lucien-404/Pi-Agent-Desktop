@@ -1,6 +1,6 @@
 {
   "name": "pi-agent-desktop",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "private": true,
   "description": "A native desktop workspace for Pi",
   "author": "pi-agent-desktop contributors",
@@ -19,6 +19,8 @@
     "test": "vitest run",
     "test:integration": "node scripts/integration.mjs",
     "test:profile-recovery": "node scripts/profile-recovery.mjs",
+    "test:optimization": "node scripts/optimization.mjs",
+    "test:agent-status": "node scripts/agent-status.mjs",
     "test:migrated": "node scripts/migrated.mjs",
     "test:e2e": "node scripts/e2e.mjs",
     "test:m0": "node scripts/m0.mjs",

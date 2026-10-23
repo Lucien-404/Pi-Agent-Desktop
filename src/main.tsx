@@ -32,6 +32,7 @@ import {
   ChevronDown,
   Command,
   Import,
+  Trash2,
 } from "lucide-react";
 import {
   api,
@@ -54,6 +55,7 @@ import type {
   Message,
 } from "../packages/contracts";
 import "./styles.css";
+import { agentStatus, widgetLines } from "./agent-status";
 const Editor = lazy(() => import("./Editor")),
   Tree = lazy(() => import("./Tree"));
 type Modal = { title: string; body: ReactNode; onCancel?: () => void };
@@ -508,6 +510,66 @@ function App() {
     state.set({ projects: await api.invoke<Project[]>("projects.list") });
     await openProject(p);
   };
+  const deleteProject = async (target: Project) => {
+    await api.invoke("projects.delete", { projectId: target.id });
+    const projects = await api.invoke<Project[]>("projects.list");
+    clearTimeout(draftTimer.current);
+    state.set({
+      projects,
+      project: undefined,
+      conversation: undefined,
+      conversations: [],
+      tabs: useApp.getState().tabs.filter((t) => t.projectId !== target.id),
+      error: undefined,
+    });
+    setDraft("");
+    setProfiles([]);
+    setGit(undefined);
+    setModal(undefined);
+    saveSettings({ activeProject: undefined, activeConversation: undefined });
+    if (projects[0]) await openProject(projects[0]);
+  };
+  const deleteConversation = (target: Conversation) =>
+    setModal({
+      title: "删除对话",
+      body: (
+        <div>
+          <p>
+            确定删除“{target.title}
+            ”？它将从活动和归档列表中移除。原生会话文件、项目文件、Git
+            历史及诊断备份保留，可通过导入 JSONL 找回历史。
+          </p>
+          {target.draft && <p>此对话有未发送草稿，删除后将不再显示。</p>}
+          <div className="panel-actions">
+            <button onClick={() => setModal(undefined)}>取消</button>
+            <button
+              className="danger"
+              onClick={() =>
+                void (async () => {
+                  clearTimeout(draftTimer.current);
+                  await api.invoke("conversations.delete", {
+                    conversationId: target.id,
+                  });
+                  if (useApp.getState().conversation?.id === target.id) {
+                    state.set({ conversation: undefined, error: undefined });
+                    setDraft("");
+                    setSelectedRound(undefined);
+                    saveSettings({ activeConversation: undefined });
+                    persistWorkspace(target.projectId, {
+                      activeConversation: undefined,
+                    });
+                  }
+                  await refreshList(target.projectId);
+                  setModal(undefined);
+                })().catch(report)
+              }
+            >
+              确认删除对话
+            </button>
+          </div>
+        </div>
+      ),
+    });
   const updateDraft = (value: string) => {
     setDraft(value);
     if (!conversation) return;
@@ -822,9 +884,78 @@ function App() {
           snapshot.revision,
       });
       state.accept(conversation.id, next);
+      state.set({ error: undefined });
       setModal(undefined);
       await refreshList();
     } catch (e) {
+      if (
+        (e as { code?: string }).code === "CAPABILITY_DENIED" &&
+        project &&
+        !project.trusted
+      ) {
+        const targetProject = project;
+        const targetConversation = conversation;
+        setModal({
+          title: "授权并切换 Agent",
+          body: (
+            <div>
+              <p>
+                Agent {name} 需要执行项目能力。是否信任“{project.name}
+                ”的项目上下文和显式选中的扩展 /
+                MCP？这些能力可能执行程序和访问文件或网络。
+              </p>
+              <div className="panel-actions">
+                <button onClick={() => setModal(undefined)}>取消</button>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    void (async () => {
+                      await api.invoke("projects.update", {
+                        projectId: targetProject.id,
+                        trusted: true,
+                      });
+                      const updated = { ...targetProject, trusted: true };
+                      useApp.getState().set({
+                        projects: useApp
+                          .getState()
+                          .projects.map((p) =>
+                            p.id === updated.id ? updated : p,
+                          ),
+                      });
+                      if (
+                        useApp.getState().project?.id !== updated.id ||
+                        useApp.getState().conversation?.id !==
+                          targetConversation.id
+                      ) {
+                        setModal(undefined);
+                        return;
+                      }
+                      state.set({ project: updated });
+                      setModal(undefined);
+                      const next = await api.invoke<Snapshot>(
+                        "profiles.activate",
+                        {
+                          conversationId: targetConversation.id,
+                          name,
+                          expectedRevision:
+                            useApp.getState().snapshots[targetConversation.id]
+                              ?.revision,
+                        },
+                      );
+                      state.accept(targetConversation.id, next);
+                      state.set({ error: undefined });
+                      await refreshList(updated.id);
+                    })().catch(report)
+                  }
+                >
+                  信任项目并切换
+                </button>
+              </div>
+            </div>
+          ),
+        });
+        return;
+      }
       report(e);
     }
   };
@@ -953,6 +1084,49 @@ function App() {
     () =>
       api.subscribe((event) => {
         const store = useApp.getState();
+        if (event.type === "agentStatus" && event.conversationId) {
+          const existing = store.snapshots[event.conversationId];
+          if (
+            !existing ||
+            event.hostGeneration !== existing.generation ||
+            (event.sequence ?? 0) <= existing.sequence
+          )
+            return;
+          const status = event.payload as Pick<
+            Snapshot,
+            "activity" | "extensionStatus"
+          >;
+          store.set({
+            snapshots: {
+              ...store.snapshots,
+              [event.conversationId]: {
+                ...existing,
+                ...status,
+                sequence: event.sequence!,
+              },
+            },
+          });
+          return;
+        }
+        if (event.type === "widget" && event.conversationId) {
+          const id = event.conversationId;
+          const payload = event.payload as { key: string; lines?: string[] };
+          const previous = store.widgets[id];
+          const items =
+            previous?.generation === event.hostGeneration
+              ? { ...previous.items }
+              : {};
+          if (payload.lines?.length)
+            items[payload.key] = widgetLines(payload.lines);
+          else delete items[payload.key];
+          store.set({
+            widgets: {
+              ...store.widgets,
+              [id]: { generation: event.hostGeneration, items },
+            },
+          });
+          return;
+        }
         if (event.type === "terminal") {
           const p = event.payload as {
             id: string;
@@ -1152,6 +1326,11 @@ function App() {
   }, [project, conversation, tab, snapshot, draft, terminalTabs]);
   const stream = state.streams[conversation?.id || ""],
     currentMessages = snapshot?.messages ?? [];
+  const workStatus = agentStatus(snapshot);
+  const extensionDetails = Object.entries(snapshot?.extensionStatus ?? {})
+    .filter(([key]) => key !== "agent-profile")
+    .map(([key, value]) => `${key}: ${value}`)
+    .join(" · ");
   return (
     <div
       className={"app layout-" + layout + (sidebar ? "" : " no-sidebar")}
@@ -1203,6 +1382,7 @@ function App() {
                     project={project}
                     theme={theme}
                     onTheme={setAppearance}
+                    onDeleteProject={deleteProject}
                   />
                 ),
               })
@@ -1263,6 +1443,38 @@ function App() {
               </option>
             ))}
           </select>
+          <button
+            aria-label="删除当前项目"
+            disabled={!project}
+            onClick={() =>
+              project &&
+              setModal({
+                title: "删除项目",
+                body: (
+                  <div>
+                    <p>
+                      删除“{project.name}
+                      ”及其全部对话列表记录。项目文件、原生会话与 Git
+                      历史保留。请先保存文件并关闭项目终端。
+                    </p>
+                    <div className="panel-actions">
+                      <button onClick={() => setModal(undefined)}>取消</button>
+                      <button
+                        className="danger"
+                        onClick={() =>
+                          void deleteProject(project).catch(report)
+                        }
+                      >
+                        确认删除项目
+                      </button>
+                    </div>
+                  </div>
+                ),
+              })
+            }
+          >
+            <Trash2 size={14} />
+          </button>
           <button
             aria-label="添加项目"
             onClick={() => void chooseProject().catch(report)}
@@ -1326,13 +1538,24 @@ function App() {
                   .includes(query.toLowerCase()),
             )
             .map((c) => (
-              <button
+              <div
+                role="button"
+                tabIndex={0}
                 className={
                   "conversation-row " +
                   (c.id === conversation?.id ? "active" : "")
                 }
                 key={c.id}
                 onClick={() => void openConversation(c)}
+                onKeyDown={(e) => {
+                  if (
+                    e.target === e.currentTarget &&
+                    (e.key === "Enter" || e.key === " ")
+                  ) {
+                    e.preventDefault();
+                    void openConversation(c);
+                  }
+                }}
               >
                 <MessageSquare size={14} />
                 <span>
@@ -1372,7 +1595,17 @@ function App() {
                 >
                   ···
                 </i>
-              </button>
+                <button
+                  aria-label={`删除对话 ${c.title}`}
+                  className="danger"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteConversation(c);
+                  }}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
             ))}
         </div>
         <div className="section-head files-heading">
@@ -1431,6 +1664,12 @@ function App() {
           <span />
           {conversation && (
             <>
+              <button
+                title="删除当前对话"
+                onClick={() => deleteConversation(conversation)}
+              >
+                <Trash2 size={14} />
+              </button>
               <button
                 title={conversation.archived ? "恢复对话" : "归档对话"}
                 onClick={() =>
@@ -1648,6 +1887,25 @@ function App() {
             <div>
               <strong>操作提示</strong>
               <p>{state.error.message}</p>
+              {state.error.code === "CAPABILITY_DENIED" && project && (
+                <button
+                  onClick={() =>
+                    setModal({
+                      title: "项目执行权限",
+                      body: (
+                        <SettingsPanel
+                          project={project}
+                          theme={theme}
+                          onTheme={setAppearance}
+                          onDeleteProject={deleteProject}
+                        />
+                      ),
+                    })
+                  }
+                >
+                  项目执行权限
+                </button>
+              )}
               {state.error.code === "CWD_MISMATCH" &&
                 conversation &&
                 project && (
@@ -1710,6 +1968,19 @@ function App() {
           </div>
         )}
         <div className="composer">
+          {conversation &&
+            state.widgets[conversation.id]?.generation ===
+              snapshot?.generation &&
+            Object.keys(state.widgets[conversation.id]?.items ?? {}).length >
+              0 && (
+              <div className="extension-widgets" aria-label="扩展状态">
+                {Object.entries(state.widgets[conversation.id].items).map(
+                  ([key, lines]) => (
+                    <div key={key}>{lines.join("\n")}</div>
+                  ),
+                )}
+              </div>
+            )}
           <div className="runtime-options">
             <select
               aria-label="Agent"
@@ -1805,12 +2076,21 @@ function App() {
             }}
           />
           <div className="composer-footer">
-            <small>
-              {runtime?.offline
-                ? "离线测试 Provider · 真实 Pi Agent loop"
-                : running
-                  ? "Pi 正在执行 · 切换项目不会中断任务"
-                  : "Enter 发送 · Shift+Enter 换行"}
+            <small
+              className={`agent-work-status${workStatus.busy ? " is-busy" : ""}`}
+              role="status"
+              aria-label="Agent 工作状态"
+              title={[
+                snapshot?.profile || "默认 Pi",
+                extensionDetails,
+                runtime?.offline ? "离线 Provider · 真实 Pi Agent loop" : "",
+                "Enter 发送 · Shift+Enter 换行",
+              ]
+                .filter(Boolean)
+                .join("\n")}
+            >
+              <span className="work-indicator" aria-hidden="true" />
+              <span>{workStatus.text}</span>
             </small>
             {running ? (
               <button
@@ -2083,6 +2363,8 @@ function App() {
           {git?.branch || ""}
         </button>
         <button
+          className="agent-footer-status"
+          title={extensionDetails || "实际生效配置"}
           disabled={!snapshot}
           onClick={() =>
             snapshot &&
@@ -2117,7 +2399,13 @@ function App() {
           }
         >
           <Bot size={12} />
-          {snapshot?.state || "Pi 就绪"}
+          {snapshot
+            ? workStatus.busy
+              ? workStatus.text
+              : snapshot.state === "idle" && !snapshot.error
+                ? "待命中"
+                : workStatus.text
+            : "Pi 就绪"}
         </button>
         <span className="footer-right">
           <button

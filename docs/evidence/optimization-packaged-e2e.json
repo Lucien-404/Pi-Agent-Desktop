@@ -1,0 +1,23 @@
+{
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi UI 验收 WioKIh",
+  "snapshots": [
+    "docs/evidence/screenshots/1280-800-dark.png",
+    "docs/evidence/screenshots/1280-800-light.png",
+    "docs/evidence/screenshots/1440-900-dark.png",
+    "docs/evidence/screenshots/1440-900-light.png",
+    "docs/evidence/screenshots/1920-1080-dark.png",
+    "docs/evidence/screenshots/1920-1080-light.png"
+  ],
+  "monacoSave": true,
+  "conversationSearch": true,
+  "terminalCreated": true,
+  "terminalActualOutput": true,
+  "terminalCtrlC": true,
+  "treePreview": true,
+  "profileForm": true,
+  "toolbarAlignment": true,
+  "restart": true,
+  "pageErrors": [],
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "generatedAt": "2026-10-23T04:15:36.6503546Z"
+}

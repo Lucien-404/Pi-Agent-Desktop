@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-10-23T04:11:48.703Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 切换与删除 Kynill",
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "baseline": false,
+  "timingsMilliseconds": [
+    1198,
+    1162,
+    1196,
+    1200
+  ],
+  "checks": [
+    "unknown skills fail before Host replacement and without changing native history",
+    "nested skills and explicit skill activation use the SDK skill list",
+    "text widgets survive SDK UI wrapping, and component factories fail explicitly",
+    "trust is explicit: cancellation keeps the Host, confirmation activates selected MCP",
+    "project, model and Agent options have readable backgrounds in both themes",
+    "delete confirmation, draft warning, archived deletion, and native history preservation",
+    "concurrent cold-open cannot resurrect a deleted conversation or its writer",
+    "missing project directories can still be removed from the list"
+  ]
+}

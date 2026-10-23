@@ -1,6 +1,8 @@
 import { create } from "zustand";
+import { widgetLines } from "./agent-status";
 import type {
   DesktopAPI,
+  DesktopBridgeAPI,
   Project,
   Conversation,
   Snapshot,
@@ -11,12 +13,14 @@ import type {
 } from "../packages/contracts";
 declare global {
   interface Window {
-    desktop: DesktopAPI;
+    desktop: DesktopBridgeAPI;
     MonacoEnvironment?: { getWorker(moduleId: string, label: string): Worker };
   }
 }
 const operationLabels: Partial<Record<Method, string>> = {
   "projects.choose": "选择项目",
+  "projects.delete": "删除项目",
+  "conversations.delete": "删除对话",
   "conversations.create": "新建对话",
   "conversations.open": "打开对话",
   "profiles.list": "读取 Agent 配置",
@@ -34,6 +38,22 @@ export const useOperations = create<{ items: Record<string, string> }>(() => ({
   items: {},
 }));
 const inFlight = new Map<string, Promise<unknown>>();
+// Electron copies Error.message across contextBridge but drops custom fields.
+// Build the Error in the renderer so permission/recovery codes remain usable.
+const invoke = async <T>(
+  method: Method,
+  params: Record<string, unknown>,
+  requestId?: string,
+): Promise<T> => {
+  const result = await window.desktop.invokeResult<T>(
+    method,
+    params,
+    requestId,
+  );
+  if (!result.ok)
+    throw Object.assign(new Error(result.error.message), result.error);
+  return result.result;
+};
 export const api: DesktopAPI = {
   subscribe: (listener) => window.desktop.subscribe(listener),
   invoke<T>(
@@ -42,23 +62,21 @@ export const api: DesktopAPI = {
     requestId?: string,
   ): Promise<T> {
     const label = operationLabels[method];
-    if (!label) return window.desktop.invoke<T>(method, params, requestId);
+    if (!label) return invoke<T>(method, params, requestId);
     const key = method + ":" + (requestId ?? JSON.stringify(params));
     const pending = inFlight.get(key);
     if (pending) return pending as Promise<T>;
     useOperations.setState(({ items }) => ({
       items: { ...items, [key]: label },
     }));
-    const result = window.desktop
-      .invoke<T>(method, params, requestId)
-      .finally(() => {
-        inFlight.delete(key);
-        useOperations.setState(({ items }) => {
-          const remaining = { ...items };
-          delete remaining[key];
-          return { items: remaining };
-        });
+    const result = invoke<T>(method, params, requestId).finally(() => {
+      inFlight.delete(key);
+      useOperations.setState(({ items }) => {
+        const remaining = { ...items };
+        delete remaining[key];
+        return { items: remaining };
       });
+    });
     inFlight.set(key, result);
     return result;
   },
@@ -79,6 +97,10 @@ type State = {
   conversation?: Conversation;
   snapshots: Record<string, Snapshot>;
   streams: Record<string, Message | undefined>;
+  widgets: Record<
+    string,
+    { generation?: string; items: Record<string, string[]> }
+  >;
   tabs: EditorTab[];
   activeTab?: string;
   error?: AppErrorDTO;
@@ -90,11 +112,26 @@ export const useApp = create<State>((set, get) => ({
   conversations: [],
   snapshots: {},
   streams: {},
+  widgets: {},
   tabs: [],
   set: (patch) => set(patch),
   accept: (id, snapshot) =>
     set({
       snapshots: { ...get().snapshots, [id]: snapshot },
+      widgets: snapshot.widgets
+        ? {
+            ...get().widgets,
+            [id]: {
+              generation: snapshot.generation,
+              items: Object.fromEntries(
+                Object.entries(snapshot.widgets).map(([key, lines]) => [
+                  key,
+                  widgetLines(lines),
+                ]),
+              ),
+            },
+          }
+        : get().widgets,
       streams:
         snapshot.state === "idle"
           ? { ...get().streams, [id]: undefined }

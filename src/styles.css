@@ -51,6 +51,20 @@ select {
   font: inherit;
   color: inherit;
 }
+select option,
+select optgroup {
+  background-color: var(--panel);
+  color: var(--text);
+}
+.extension-widgets {
+  padding: 6px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 120px;
+  overflow: auto;
+  color: var(--text);
+  background: var(--panel);
+}
 button {
   display: inline-flex;
   align-items: center;
@@ -340,6 +354,9 @@ header {
   flex-shrink: 0;
 }
 .conversation-row {
+  display: flex;
+  cursor: pointer;
+  border-radius: 5px;
   width: 100%;
   justify-content: flex-start;
   text-align: left;
@@ -348,6 +365,13 @@ header {
   gap: 8px;
   overflow: hidden;
   margin-bottom: 3px;
+}
+.conversation-row:hover {
+  background: var(--hover);
+}
+.conversation-row:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 .conversation-row > svg {
   flex-shrink: 0;
@@ -633,6 +657,43 @@ header {
 .composer-footer small {
   font-size: 10px;
 }
+.agent-work-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.agent-work-status > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-indicator {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.65;
+}
+.is-busy .work-indicator {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-top-color: var(--accent);
+  opacity: 1;
+  animation: work-spin 900ms linear infinite;
+}
+@keyframes work-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-busy .work-indicator {
+    animation: none;
+  }
+}
 .send-button {
   background: var(--accent);
   color: var(--accent-text);
@@ -846,6 +907,11 @@ footer > span:first-child {
 footer button {
   padding: 2px;
   font-size: 10px;
+}
+.agent-footer-status {
+  max-width: 32%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .footer-right {
   margin-left: auto;

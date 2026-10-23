@@ -6,7 +6,11 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { offlineRuntime } from "../pi-adapter/offline";
 import { PiSession, type SessionConfig } from "../pi-adapter/session";
-import { discover, profileLoader } from "../pi-adapter/resources";
+import {
+  discover,
+  profileLoader,
+  preflightProfile,
+} from "../pi-adapter/resources";
 import { failure } from "../contracts";
 
 type HostPort = {
@@ -27,7 +31,14 @@ parent.on("message", async ({ data }) => {
     const params = (data.params ?? {}) as Record<string, unknown>;
     try {
       let result: unknown;
-      if (data.method === "profile.validate") {
+      if (data.method === "profile.preflight") {
+        result = await preflightProfile(
+          String(params.cwd),
+          String(params.agentDir),
+          params.trusted === true,
+          params.name as string | null,
+        );
+      } else if (data.method === "profile.validate") {
         const loader = await profileLoader();
         result = loader.parseAgentFile(
           String(params.content),

@@ -32,10 +32,12 @@ export class Storage {
         INSERT OR IGNORE INTO schema_migrations VALUES(1, unixepoch()); PRAGMA user_version = 1;`);
     })();
   }
-  projects(): Project[] {
+  projects(includeDeleted = false): Project[] {
     return (
       this.db.prepare("SELECT data FROM projects").all() as { data: string }[]
-    ).map((r) => JSON.parse(r.data) as Project);
+    )
+      .map((r) => JSON.parse(r.data) as Project)
+      .filter((p) => includeDeleted || !p.deletedAt);
   }
   project(id: string) {
     const project = this.projects().find((p) => p.id === id);
@@ -49,7 +51,7 @@ export class Storage {
       )
       .run(p.id, p.path, JSON.stringify(p));
   }
-  conversations(projectId?: string): Conversation[] {
+  conversations(projectId?: string, includeDeleted = false): Conversation[] {
     const rows = projectId
       ? this.db
           .prepare("SELECT data FROM conversations WHERE project_id=?")
@@ -57,6 +59,7 @@ export class Storage {
       : this.db.prepare("SELECT data FROM conversations").all();
     return (rows as { data: string }[])
       .map((r) => JSON.parse(r.data) as Conversation)
+      .filter((c) => includeDeleted || !c.deletedAt)
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
   conversation(id: string) {
@@ -70,6 +73,21 @@ export class Storage {
         "INSERT INTO conversations VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
       )
       .run(c.id, c.projectId, JSON.stringify(c));
+  }
+  deleteConversation(id: string) {
+    const c = this.conversation(id);
+    this.saveConversation({ ...c, deletedAt: Date.now() });
+  }
+  deleteProject(id: string) {
+    this.db.transaction(() => {
+      const p = this.project(id);
+      for (const c of this.conversations(id)) this.deleteConversation(c.id);
+      this.saveProject({ ...p, trusted: false, deletedAt: Date.now() });
+      this.saveSettings("git:" + id, {
+        ...this.settings<Record<string, unknown>>("git:" + id),
+        enabled: false,
+      });
+    })();
   }
   settings<T = Record<string, unknown>>(key = "app"): T {
     const row = this.db

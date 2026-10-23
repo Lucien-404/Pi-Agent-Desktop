@@ -56,15 +56,19 @@ export class HostClient {
         const type: DesktopEvent["type"] =
           e.type === "snapshot"
             ? "snapshot"
-            : e.type === "stream"
-              ? "stream"
-              : e.type === "ui"
-                ? "ui"
-                : e.type === "error"
-                  ? "error"
-                  : e.type === "notice"
-                    ? "error"
-                    : "stream";
+            : e.type === "widget"
+              ? "widget"
+              : e.type === "agentStatus"
+                ? "agentStatus"
+                : e.type === "stream"
+                  ? "stream"
+                  : e.type === "ui"
+                    ? "ui"
+                    : e.type === "error"
+                      ? "error"
+                      : e.type === "notice"
+                        ? "error"
+                        : "stream";
         this.emit({
           protocolVersion: 1,
           type,

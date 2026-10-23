@@ -65,6 +65,7 @@ export class Workspace {
   private hosts = new Map<string, HostClient>();
   private catalogs = new Map<string, Promise<Catalog>>();
   private opening = new Map<string, Promise<HostClient>>();
+  private deleting = new Set<string>();
   private closing = false;
   readonly agentDir =
     process.env.PI_DESKTOP_AGENT_DIR || join(homedir(), ".pi", "agent");
@@ -174,6 +175,8 @@ export class Workspace {
     id: string,
     overrides: Record<string, unknown> = {},
   ): Promise<HostClient> {
+    if (this.deleting.has(id))
+      throw new AppError("PROJECT_BUSY", "对话正在删除");
     const existing = this.hosts.get(id);
     if (existing) return existing;
     const pending = this.opening.get(id);
@@ -233,6 +236,8 @@ export class Workspace {
             : {}),
           ...overrides,
         });
+        if (this.deleting.has(id))
+          throw new AppError("PROJECT_BUSY", "对话正在删除");
         if (repair) this.legacy.complete(c, snapshot, repair);
         else this.legacy.adoptRestored(c, snapshot);
         this.store.saveConversation({
@@ -377,12 +382,14 @@ export class Workspace {
       const host = await this.getHost(id);
       const source = await host.refresh();
       this.revision(source, expected);
-      const catalog = await this.catalog(p.id);
-      if (
-        name &&
-        !catalog.profiles.some((a) => a.name === name && !a.errors.length)
-      )
-        throw new AppError("PROFILE_INVALID", "Agent 缺失或非法");
+      // Reject unavailable capabilities before disposing the current writer.
+      // The new Host still rereads and validates everything before activation.
+      await host.call("profile.preflight", {
+        cwd: p.path,
+        agentDir: this.agentDir,
+        trusted: p.trusted,
+        name,
+      });
       const journal: Journal = {
         id: randomUUID(),
         projectId: p.id,
@@ -755,25 +762,7 @@ export class Workspace {
         const project = this.store.project(projectId);
         await this.assertWrite(projectId);
         if (p.remove) {
-          if (
-            this.store.conversations(projectId).some((c) => this.runs.has(c.id))
-          )
-            throw new AppError("PROJECT_BUSY", "请先停止项目任务");
-          if (existsSync(project.path) && this.coordinator.busy(project.path))
-            throw new AppError("PROJECT_BUSY", "项目任务尚未结束");
-          for (const c of this.store.conversations(projectId))
-            await this.closeHost(c.id);
-          this.watchers.remove(projectId);
-          this.store.db
-            .prepare("DELETE FROM operation_journal WHERE project_id=?")
-            .run(projectId);
-          this.store.db
-            .prepare("DELETE FROM conversations WHERE project_id=?")
-            .run(projectId);
-          this.store.db
-            .prepare("DELETE FROM projects WHERE id=?")
-            .run(projectId);
-          return true;
+          return this.deleteProject(projectId);
         }
         this.store.saveProject({
           ...project,
@@ -781,6 +770,29 @@ export class Workspace {
           trusted: typeof p.trusted === "boolean" ? p.trusted : project.trusted,
         });
         return true;
+      }
+      case "projects.delete":
+        return this.deleteProject(projectId);
+      case "conversations.delete": {
+        const c = this.store.conversation(id);
+        await this.assertWrite(c.projectId);
+        const project = this.store.project(c.projectId);
+        const remove = async () => {
+          if (this.runs.has(id))
+            throw new AppError("PROJECT_BUSY", "请先停止对话任务");
+          this.deleting.add(id);
+          try {
+            await this.opening.get(id)?.catch(() => {});
+            await this.closeHost(id);
+            this.store.deleteConversation(id);
+            return true;
+          } finally {
+            this.deleting.delete(id);
+          }
+        };
+        return existsSync(project.path)
+          ? this.coordinator.run(project.path, "删除对话", remove)
+          : remove();
       }
       case "projects.relocate": {
         const project = this.store.project(projectId);
@@ -1406,15 +1418,45 @@ export class Workspace {
       }
     });
   }
+  private async deleteProject(projectId: string) {
+    const project = this.store.project(projectId);
+    await this.assertWrite(projectId);
+    this.assertClean(projectId);
+    const remove = async () => {
+      const conversations = this.store.conversations(projectId);
+      if (conversations.some((c) => this.runs.has(c.id)))
+        throw new AppError("PROJECT_BUSY", "请先停止项目任务");
+      for (const c of conversations) this.deleting.add(c.id);
+      try {
+        for (const c of conversations) {
+          await this.opening.get(c.id)?.catch(() => {});
+          await this.closeHost(c.id);
+        }
+        this.assertClean(projectId);
+        this.watchers.remove(projectId);
+        // Retain native history, drafts, recovery plans, journals and Git refs.
+        this.store.deleteProject(projectId);
+        return true;
+      } finally {
+        for (const c of conversations) this.deleting.delete(c.id);
+      }
+    };
+    return existsSync(project.path)
+      ? this.coordinator.run(project.path, "删除项目", remove)
+      : remove();
+  }
   private async addProject(path: string, trusted: boolean) {
     const actual = await realpath(path);
     if (!(await stat(actual)).isDirectory()) throw new Error("请选择目录");
     const known = this.store
-      .projects()
-      .find((p) => canonicalPath(p.path) === canonicalPath(actual));
-    if (known) return known;
+      .projects(true)
+      .find(
+        (p) =>
+          existsSync(p.path) && canonicalPath(p.path) === canonicalPath(actual),
+      );
+    if (known && !known.deletedAt) return known;
     const project = {
-      id: randomUUID(),
+      id: known?.id ?? randomUUID(),
       name: actual.split(/[\\/]/).filter(Boolean).at(-1) || actual,
       path: actual,
       trusted,

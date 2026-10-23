@@ -59,6 +59,7 @@ pi-agent-desktop/
 ├── src/
 │   ├── main.tsx                      # React 工作区、项目/对话/消息、菜单、导航操作、布局与快捷键
 │   ├── state.ts                      # Zustand 页面状态、快照接收、编辑标签、API 和错误展示入口
+│   ├── agent-status.ts               # 原生工作状态文案和 pi-subagents RPC widget 有界文本转换
 │   ├── Panels.tsx                    # Agent 配置/权限表单、运行时设置和项目设置
 │   ├── Editor.tsx                    # 懒加载 Monaco、Worker、文本编辑/Diff、主题与行号定位
 │   ├── Terminal.tsx                  # xterm/FitAddon、终端标签/输出缓存/输入与选中输出入草稿
@@ -71,6 +72,7 @@ pi-agent-desktop/
 │   │   └── index.ts                  # utility process 消息服务：SDK 会话、资源目录、校验与 probe
 │   ├── pi-adapter/
 │   │   ├── session.ts                # PiSession/Runtime、订阅、导航/fork、选项、UI 桥和生效快照
+│   │   ├── activity.ts               # SDK 活动状态投影、并行工具调用和 settled 清理
 │   │   ├── resources.ts              # 静态资源发现、Profile 装载入口、能力选择和内置工具集合
 │   │   ├── mcp.ts                    # 官方 McpClient、选定配置连接、直接工具注册与连接释放
 │   │   ├── lease.ts                  # 会话文件独占写租约、失效 PID 回收及 SHA-256 外部改写指纹
@@ -131,6 +133,8 @@ pi-agent-desktop/
 │   ├── adapter.mjs                   # PiSession 权限/最终请求、重建、private/压缩、扩展/MCP 正反例
 │   ├── icons.mjs                     # 官网矢量生成本地 PNG 与六尺寸 ICO，不访问用户数据
 │   ├── profile-recovery.mjs          # 空会话切换、真实索引漂移自动迁移 UI、跨重启计划与历史保护
+│   ├── optimization.mjs              # 切换计时、技能/widget、授权 UI、主题选项与删除保护/重启
+│   ├── agent-status.mjs              # 原生状态/RPC widget、真实工具、取消/项目隔离与六种主题尺寸
 │   ├── integration.mjs               # 真实 Electron typed API 的项目/聊天/树/Git/Profile/协调集成
 │   ├── e2e.mjs                       # 实际窗口交互、搜索、编辑器、终端、主题/尺寸截图和重启
 │   ├── recovery.mjs                  # 四阶段 SIGKILL、重启阻断、恢复与幂等补偿
@@ -142,6 +146,7 @@ pi-agent-desktop/
 │   ├── fixtures/
 │   │   └── mcp-server.mjs            # 本地测试 MCP 服务、启动标记与可断言的工具响应
 │   └── unit/
+│       ├── activity.test.ts          # 活动边界、并行工具、状态文案与畸形 RPC widget
 │       ├── git.test.ts               # 真实临时 Git：文件/二进制/ignored/hooks/拒绝范围与锁
 │       └── tree.test.js              # 回合树边界、工具配对/空分支、扁平数据与 1,000 轮映射
 └── docs/
@@ -155,6 +160,14 @@ pi-agent-desktop/
         ├── m0-mcp.json               # 选中 MCP 调用和未选进程不启动结果
         ├── adapter-profile.json      # Profile/最终请求、选中扩展/MCP、非法配置等适配验证
         ├── profile-recovery.json     # 0.1.1 空会话/旧日志恢复、源历史保护与查询耗时证据
+        ├── optimization-baseline.json # 0.1.3 修改前离线切换样本
+        ├── optimization.json         # 源码构建的切换、权限、选项与删除专项
+        ├── optimization-packaged.json # 打包 exe 的相同专项及被测路径
+        ├── optimization-packaged-e2e.json # 0.1.3 直接运行打包程序的完整 UI 验证，非安装验收
+        ├── optimization-artifact.json # 0.1.3 包大小/SHA/签名与打包验证信息
+        ├── agent-status.json         # 源码的原生状态/RPC UI 专项及截图清单
+        ├── agent-status-packaged.json # 打包 exe 的原生状态专项
+        ├── agent-status-artifact.json # 0.1.4 安装包大小/SHA/签名与打包验证信息
         ├── installed-profile-recovery.json # 安装产物中的同组针对性回归
         ├── integration.json          # 源码构建的 Electron API 集成结果
         ├── e2e.json                  # 源码构建的实际 UI/重启结果与截图清单
@@ -167,6 +180,7 @@ pi-agent-desktop/
         ├── installed-e2e.json        # 安装版 UI、搜索、主题/尺寸、终端及重启结果
         ├── artifact.json             # 安装包大小/SHA-256/签名状态及锁文件哈希等交付信息
         └── screenshots/
+            ├── agent-status-*.png    # 待命/思考/工具与六种主题尺寸的状态 UI
             ├── 1280-800-dark.png     # 1280×800 深色主题窗口验收截图
             ├── 1280-800-light.png    # 1280×800 浅色主题窗口验收截图
             ├── 1440-900-dark.png     # 1440×900 深色主题窗口验收截图
@@ -249,6 +263,8 @@ npm run test:m0
 node scripts/adapter.mjs
 npm run build
 npm run test:integration
+npm run test:optimization
+npm run test:agent-status
 npm run test:e2e
 node scripts/recovery.mjs
 node scripts/lifecycle.mjs

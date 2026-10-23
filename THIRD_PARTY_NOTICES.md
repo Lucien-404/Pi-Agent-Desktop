@@ -1,5 +1,7 @@
 # Third party notices
 
+The desktop activity presentation independently uses Pi SDK events, with zen-tui 1.1.0 (../zen-tui, installed as pi-zenbar) as a read-only behavioral reference. No zen-tui source or theme was copied. The pi-subagents 0.78.0 public RPC widget protocol is read-only reference material for bounded text interoperability; that package is not bundled or copied by this change.
+
 public/pi.svg is the Pi favicon downloaded from https://pi.dev/favicon.svg on 2026-10-22, attributed to Earendil Inc. and Pi contributors. The website identifies its content as MIT licensed. public/pi-app.png and build/icon.ico adapt that mark onto a desktop icon background; scripts/icons.mjs reproduces these assets. This independently developed desktop application is not presented as an official Earendil product.
 
 packages/migrated-profile is a local copy of pi-agent-profile-manager 0.5.1 (MIT), from ../pi-agent-profile/src and scripts. Its LICENSE is retained. Adaptations are confined to this repository.

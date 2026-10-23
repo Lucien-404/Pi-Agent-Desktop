@@ -1,23 +1,30 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type {
-  DesktopAPI,
+  DesktopBridgeAPI,
+  DesktopResult,
   DesktopEvent,
-  AppErrorDTO,
   Method,
 } from "../../packages/contracts";
 let sequence = 0;
-const api: DesktopAPI = {
+const invokeResult = <T>(
+  method: Method,
+  params: Record<string, unknown> = {},
+  requestId?: string,
+): Promise<DesktopResult<T>> =>
+  ipcRenderer.invoke("desktop:invoke", {
+    protocolVersion: 1,
+    requestId: requestId || `${Date.now()}-${++sequence}`,
+    method,
+    params,
+  });
+const api: DesktopBridgeAPI = {
+  invokeResult,
   async invoke<T>(
     method: Method,
     params: Record<string, unknown> = {},
     requestId?: string,
   ) {
-    const result = (await ipcRenderer.invoke("desktop:invoke", {
-      protocolVersion: 1,
-      requestId: requestId || `${Date.now()}-${++sequence}`,
-      method,
-      params,
-    })) as { ok: boolean; result: T; error?: AppErrorDTO };
+    const result = await invokeResult<T>(method, params, requestId);
     if (!result.ok) {
       const error = new Error(result.error?.message || "操作失败") as Error & {
         code?: string;

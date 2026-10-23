@@ -1,5 +1,23 @@
 # 更新日志
 
+## 2026-10-23 — 0.1.4 原生工作状态与 Pentest RPC 显示
+
+只读确认 Pentest 所选 pi-subagents 的非 RPC widget 分支是 TUI factory；桌面改用官方 RPC UI 模式。zen-tui/pi-zenbar 自身在非 TUI 跳过页脚，作为状态语义的只读参考，未复制源码或修改相邻/全局插件。工作状态根据 SDK 事件独立实现，保留实际工具注册和权限门控。输入区与底栏沿用原主题、字号和布局，显示待命、思考、回复和具体工具调用等阶段，减少动画偏好可关闭旋转。
+
+新增状态和 widget 快照缓存与有界 RPC 文本转换，避免刷新丢失、原始 JSON 外露和迟到 Host 污染。新增 ActivityTracker、前端格式函数、3 个 unit 与真实 Electron 状态专项。npm ci、静态检查、11 unit、M0/迁移、adapter、integration、优化/删除专项和 profile-recovery 已通过；实际 UI/产物与边界见最新 TEST_REPORT。用户要求只生成安装包，未安装、卸载或清理旧登记。
+
+最终源码完整 e2e 与原生状态专项均通过，打包 exe 同样通过 SDK/SQLite/PTY 探针和全部状态专项，pageErrors=[]；截图覆盖工作中/待命及六种尺寸主题。安装包 0.1.4 为 132,535,844 bytes、NotSigned，SHA-256 `350deadfeec80c284bcdf0d66e58709b0beab8abe90d7280b11d2f8fbe559837`，证据见 agent-status-artifact.json / agent-status-packaged.json。仅生成交付，不自动安装或卸载。
+
+## 2026-10-23 — 0.1.3 Agent 切换、菜单与删除
+
+修复 inline extension 初始化早于技能填充导致的 unknown skill，使用 SDK loadSkills 统一发现与装载；文本 widget 桥接到桌面，自定义组件继续拒绝。切换在现有 Host 中先做只读资源预检，失败不拆当前 writer；仅开启迁移源码转译缓存，权限仍在新 Host 中重新验证。结构化错误结果保留跨 contextBridge 的 code，授权取消保留源 Agent，确认后再信任并切换。
+
+为全部原生下拉选项指定主题背景和正文颜色。新增项目和对话删除入口、取消/确认与草稿说明；以 deletedAt 保留诊断和历史，从活动/归档列表移除，项目文件、JSONL、Git 分支/ref 和 journal 不删除。新增真实 Electron 专项，覆盖技能、widget、MCP 授权、对比度及删除保护/重启。初轮四次离线切换从约 1.43 秒降至约 1.12 秒；完整证据与交付状态见 PROGRESS / TEST_REPORT。
+
+最终补充冷启动打开与删除并发保护，避免待启动 Host 把 tombstone 写回活动记录；关闭 Host 后再次检查脏编辑。源码专项四次最终样本中位数 1185ms，对比基线 1429ms 约缩短 17%，打包样本 1162–1200ms。npm ci、静态检查、unit、M0/迁移、adapter、11 组 integration、10 项迁移恢复、e2e、SIGKILL recovery、lifecycle 通过。打包程序探针、8 项专项及单独复跑的完整 e2e 通过；首次 integration 的消息 v2 断言及首次并发打包时 e2e reload 曾失败，未改断言，记录见 TEST_REPORT。
+
+0.1.3 安装包 132,531,051 bytes、NotSigned，SHA-256 `28644a2505cdae9ce599cf3fba51329e85b899be86ad9fffe0501d4c847c0a21`。没有执行新版本安装/卸载或清理旧登记，旧版限制保留。最新打包程序 UI 另存 optimization-packaged-e2e.json，保留历史 installed-e2e.json；包内文档为打包时状态。
+
 ## 2026-10-22 — 0.1.2 修复旧索引漂移，移除恢复中心
 
 上版只覆盖了索引与 journal 同文件名的遗留样本，漏掉真实旧版重建 Host 后索引路径漂移的情况，导致重建按钮仍被后台拒绝。本次按 conversationId 关联全部操作证据，自动迁移可验证的未落盘空会话，并处理无 journal 的旧空索引；原数据先备份，计划可跨重启继续，源策略成功后再事务提交索引与补偿记录。为成功打开的会话新增 durable 标记，导入、派生、有正文/发送记录或真实历史缺失时不空重建。

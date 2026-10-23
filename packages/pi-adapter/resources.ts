@@ -2,7 +2,6 @@ import { readFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, join, basename, dirname } from "node:path";
 import { createJiti } from "jiti";
-import { parse } from "yaml";
 import { fileURLToPath } from "node:url";
 import type {
   AgentDiscovery,
@@ -16,10 +15,12 @@ import {
   createGrepTool,
   createLsTool,
   createPowerShellTool,
+  loadSkills,
 } from "@earendil-works/pi-coding-agent";
-import type { ProfileItem, Resources } from "../contracts";
+import { AppError, type ProfileItem, type Resources } from "../contracts";
 
-const jiti = createJiti(import.meta.url, { fsCache: false });
+// Cache transpiled source, never resource discovery or activated permissions.
+const jiti = createJiti(import.meta.url, { fsCache: true });
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const profileRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -85,29 +86,16 @@ export async function discover(
   }
   const extensions: Resources["extensions"] = [],
     skills: Resources["skills"] = [];
-  const registerSkill = async (file: string) => {
-    const text = await readFile(file, "utf8");
-    const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-    const data = front ? (parse(front[1]) as { name?: string }) : {};
-    if (!skills.some((s) => s.path === file))
-      skills.push({ name: data.name || basename(dirname(file)), path: file });
-  };
   const walkSkills = async (dir: string) => {
-    if (!existsSync(dir)) return;
-    if (basename(dir) === "SKILL.md") {
-      await registerSkill(dir);
-      return;
-    }
-    if (existsSync(join(dir, "SKILL.md"))) {
-      await registerSkill(join(dir, "SKILL.md"));
-      return;
-    }
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory() && existsSync(join(path, "SKILL.md"))) {
-        await registerSkill(join(path, "SKILL.md"));
-      }
-    }
+    const loaded = loadSkills({
+      cwd,
+      agentDir,
+      skillPaths: [dir],
+      includeDefaults: false,
+    });
+    for (const skill of loaded.skills)
+      if (!skills.some((s) => s.path === skill.filePath))
+        skills.push({ name: skill.name, path: skill.filePath });
   };
   const scanExtensions = async (dir: string) => {
     if (!existsSync(dir)) return;
@@ -280,4 +268,36 @@ export function selectResources(
     skillPaths: choose(resources.skills, profile?.skills, true),
     mcp: profile?.mcp ?? [],
   };
+}
+
+/** Read-only preflight; no extension imports, MCP connections or session writes. */
+export async function preflightProfile(
+  cwd: string,
+  agentDir: string,
+  trusted: boolean,
+  name: string | null,
+) {
+  const catalog = await discover(cwd, agentDir, trusted);
+  const profile = name
+    ? catalog.discovery.agents.find((p) => p.name === name)
+    : null;
+  if (name && !profile)
+    throw new AppError(
+      "PROFILE_INVALID",
+      `Agent ${name} 缺失或配置非法，请在 Agent 管理中检查。`,
+    );
+  const selected = selectResources(profile ?? null, catalog.resources);
+  assertResourceTrust(trusted, selected);
+  return true;
+}
+
+export function assertResourceTrust(
+  trusted: boolean,
+  selected: { mcp: string[] },
+) {
+  if (!trusted && selected.mcp.length)
+    throw new AppError(
+      "CAPABILITY_DENIED",
+      "此 Agent 需要执行 MCP 项目能力，请确认信任当前项目后再切换。",
+    );
 }

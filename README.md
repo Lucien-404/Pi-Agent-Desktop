@@ -1,12 +1,12 @@
-# Pi Agent Desktop 0.1.2
+# Pi Agent Desktop 0.1.4
 
 Windows x64 桌面工作区，使用真实 Pi 1.2.0 SDK。Electron Renderer 没有 Node 权限；模型请求、工具、原生会话树和扩展生命周期在独立 Pi Host 执行。
 
 ## 安装与启动
 
-运行 release 中的 `Pi Agent Desktop Setup 0.1.2.exe`（未签名、按当前用户安装）。安装不要求修改全局 Pi。用户项目、Pi 认证和会话不会在卸载时自动删除。
+运行 release 中的 `Pi Agent Desktop Setup 0.1.4.exe`（未签名）。安装不要求修改全局 Pi。用户项目、Pi 认证和会话不会在卸载时自动删除。本版本只生成安装包，不自动安装或卸载；新增验收见 TEST_REPORT。0.1.2 遗留安装登记及卸载限制仍保留，不据此宣称新版本已通过安装/卸载。
 
-0.1.2 安装版功能回归通过，但本轮卸载验证因全用户登记与管理员确认未完成，详见 TEST_REPORT。可先直接运行 `release/win-unpacked/Pi Agent Desktop.exe`。升级已有全用户安装时，Windows 可能要求管理员确认。
+历史 0.1.2 的卸载验证因全用户登记与管理员确认未完成，详见 TEST_REPORT。也可直接运行 `release/win-unpacked/Pi Agent Desktop.exe`。升级已有全用户安装时，Windows 可能要求管理员确认。
 
 首次启动选择工作目录，新建对话。默认读取 `~/.pi/agent` 的模型与认证；使用 Pi 原有登录/模型配置流程后重新打开桌面。可在设置中查看实际 agentDir 和运行时检测。没有可用凭据时仍能浏览项目、编辑文件和使用终端，但模型请求会报告认证错误。
 
@@ -23,8 +23,13 @@ Windows x64 桌面工作区，使用真实 Pi 1.2.0 SDK。Electron Renderer 没�
 - 对话栏可导入原生 Pi JSONL，先复制再打开，原文件不修改。项目路径失效时在设置中重新定位，再为具体会话明确绑定新 cwd；不会批量改写旧 header。
 - Ctrl+N 新对话，Ctrl+P 打开文件，Ctrl+S 保存，Ctrl+B 左栏，Ctrl+Shift+P 命令面板，Ctrl+反引号终端。输入法组合输入期间 Enter 不发送。
 - 未保存文件保留草稿。外部变化或重启恢复的草稿需要比较并选择，不能直接覆盖磁盘。
+- 项目选择旁和项目设置中可删除项目；对话行及聊天工具栏可删除对话，归档对话同样支持。确认后从列表移除，保留原生 JSONL、项目文件、Git 分支和恢复日志；历史可重新导入。运行中的任务、项目脏编辑或未知终端状态会阻止相应删除。重新添加项目会重新要求信任，Git 同步默认关闭，已删除对话不会自动重现。
 
 ## Agent
+
+0.1.4 在原输入区底部和底栏显示待命、思考、生成回复、准备工具及实际工具调用状态；沿用当前主题，支持减少动画设置。状态来自真实 SDK 事件，工具调用并行时分别跟踪，取消/完成后清除。桌面使用 RPC UI 模式，让 pi-subagents 使用结构化状态回退；子任务状态转换为简短可读文字，刷新后仍能显示。任意交互式 TUI 组件仍不直接运行。
+
+0.1.3 修正技能初始化顺序，显式选择的技能在激活时可见；目录发现与 SDK 使用相同规则。文本 `setWidget` 显示在输入区上方，自定义 TUI 组件仍明确拒绝。切换先只读预检目标配置，再重建 Host；不会为加速缓存权限定义或跳过授权。需要执行项目能力时，可在确认说明后选择“信任项目并切换”，取消会保留当前 Agent。
 
 Agent 管理中可新建 Markdown + YAML Profile，选择 tools/skills/extensions/mcp，修改提示词及其他 frontmatter。新配置四类能力均显式为 []，未选不授权。原配置省略 tools/skills 保留继承语义；省略 extensions/mcp 表示无。
 
@@ -54,6 +59,8 @@ npm test
 npm run test:m0
 npm run test:integration
 npm run test:profile-recovery
+npm run test:optimization
+npm run test:agent-status
 npm run test:e2e
 npm run build
 npm run package:win

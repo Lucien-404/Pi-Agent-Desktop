@@ -5,6 +5,7 @@ import {
   ModelRuntime,
   SettingsManager,
   SessionManager,
+  loadSkills,
   type AgentSessionRuntime,
   type AgentSession,
   type ExtensionAPI,
@@ -13,6 +14,8 @@ import {
   type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
 import { randomUUID } from "node:crypto";
+import { stripVTControlCharacters } from "node:util";
+import { ActivityTracker } from "./activity";
 import { mkdir, open } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -26,7 +29,12 @@ import {
   type Checkpoint,
 } from "../contracts";
 import { offlineRuntime } from "./offline";
-import { discover, selectResources, profileModules } from "./resources";
+import {
+  discover,
+  selectResources,
+  profileModules,
+  assertResourceTrust,
+} from "./resources";
 import { connectMcp } from "./mcp";
 import { sessionLease, fileFingerprint } from "./lease";
 
@@ -74,6 +82,9 @@ export class PiSession {
   private uiPending = new Map<string, (v: string | boolean | null) => void>();
   private pi?: ExtensionAPI;
   private extensionErrors: string[] = [];
+  private activity = new ActivityTracker();
+  private extensionStatus: Record<string, string> = {};
+  private widgets: Record<string, string[]> = {};
   constructor(
     readonly config: SessionConfig,
     private readonly emit: (event: AdapterEvent) => void,
@@ -91,6 +102,13 @@ export class PiSession {
       sequence: ++this.sequence,
       revision: this.revision,
     });
+  }
+  private publishStatus() {
+    if (!this.disposed)
+      this.sendEvent("agentStatus", {
+        activity: this.activity.snapshot(),
+        extensionStatus: { ...this.extensionStatus },
+      });
   }
   static async open(
     config: SessionConfig,
@@ -228,6 +246,7 @@ export class PiSession {
         }
       }
       const selected = selectResources(profile ?? null, catalog.resources);
+      assertResourceTrust(this.config.trusted, selected);
       if (
         !this.config.trusted &&
         (selected.extensionPaths.some((p) => p.startsWith(cwd)) ||
@@ -257,6 +276,14 @@ export class PiSession {
           allowModelNetwork: false,
         }));
       const { plugin } = await profileModules();
+      // Inline factories run before DefaultResourceLoader populates getSkills().
+      // Resolve the exact selected files first so activation sees the live names.
+      const loadedSkills = loadSkills({
+        cwd,
+        agentDir: this.config.agentDir,
+        skillPaths: selected.skillPaths,
+        includeDefaults: false,
+      });
       const infrastructure = (pi: ExtensionAPI) => {
         this.pi = pi;
         const denied = catalog.resources.skills
@@ -289,13 +316,14 @@ export class PiSession {
           (pi) =>
             plugin.default(pi, {
               target: requested,
-              skills: resourceLoader.getSkills().skills,
+              skills: loadedSkills.skills,
               mcpServers: Object.keys(catalog.mcpConfig),
               snapshot: profile ?? undefined,
               forceActivate: this.config.overrideProfile,
             }),
           infrastructure,
         ],
+        skillsOverride: () => loadedSkills,
       });
       await resourceLoader.reload();
       if (resourceLoader.getExtensions().errors.length)
@@ -416,13 +444,54 @@ export class PiSession {
         return typeof value === "string" ? value : undefined;
       },
       notify: (message, type) => this.sendEvent("notice", { message, type }),
-      setStatus: (key, text) => this.sendEvent("status", { key, text }),
+      setStatus: (key, text) => {
+        if (text === undefined) delete this.extensionStatus[key];
+        else if (
+          Object.hasOwn(this.extensionStatus, key) ||
+          Object.keys(this.extensionStatus).length < 32
+        )
+          this.extensionStatus[key] = stripVTControlCharacters(text).slice(
+            0,
+            500,
+          );
+        this.publishStatus();
+      },
+      setWidget: (key, content) => {
+        if (typeof content === "function") return unsupported();
+        let remaining = 65536;
+        const lines = content?.slice(0, 100).map((line) => {
+          const text = stripVTControlCharacters(line).slice(0, remaining);
+          remaining -= text.length;
+          return text;
+        });
+        if (!lines?.length) delete this.widgets[key];
+        else if (
+          Object.hasOwn(this.widgets, key) ||
+          Object.keys(this.widgets).length < 32
+        )
+          this.widgets[key] = lines;
+        this.sendEvent("widget", { key, lines: this.widgets[key] });
+      },
       setEditorText: (text) => this.sendEvent("draft", { text }),
       getEditorText: () => "",
       custom: unsupported,
       setEditorComponent: unsupported,
       setFooter: unsupported,
       setHeader: unsupported,
+      editor: unsupported,
+      onTerminalInput: unsupported,
+      setWorkingMessage: unsupported,
+      setWorkingVisible: unsupported,
+      setWorkingIndicator: unsupported,
+      setHiddenThinkingLabel: unsupported,
+      setTitle: unsupported,
+      pasteToEditor: unsupported,
+      getEditorComponent: unsupported,
+      getAllThemes: unsupported,
+      getTheme: unsupported,
+      setTheme: unsupported,
+      getToolsExpanded: unsupported,
+      setToolsExpanded: unsupported,
     };
     // Unsupported TUI members fail explicitly; they never auto-confirm or hang.
     const uiContext = new Proxy(ui, {
@@ -431,7 +500,9 @@ export class PiSession {
       },
     }) as ExtensionUIContext;
     await session.bindExtensions({
-      mode: "json",
+      // Desktop implements dialogs/widgets over IPC, not a terminal renderer.
+      // Extensions such as pi-subagents provide their structured fallback in RPC.
+      mode: "rpc",
       uiContext,
       onError: (error) => {
         this.extensionErrors.push(error.error);
@@ -450,6 +521,7 @@ export class PiSession {
     if (event.type === "message_end" || event.type === "agent_settled")
       this.revision++;
     if (event.type === "agent_settled") this.state = "idle";
+    if (this.activity.update(event)) this.publishStatus();
     if (event.type === "message_update") {
       this.partial = clone<Message>(event.message);
       if (!this.streamTimer)
@@ -458,11 +530,7 @@ export class PiSession {
           if (this.partial && !this.disposed)
             this.sendEvent("stream", this.partial);
         }, 25);
-    } else if (
-      event.type === "tool_execution_start" ||
-      event.type === "tool_execution_end"
-    )
-      this.sendEvent("activity", clone(event));
+    }
     if (event.type === "message_end" || event.type === "agent_settled") {
       clearTimeout(this.streamTimer);
       this.streamTimer = undefined;
@@ -518,6 +586,9 @@ export class PiSession {
       error: this.error,
       checkpoints,
       contextEstimate: Math.ceil(JSON.stringify(messages).length / 4),
+      activity: this.activity.snapshot(),
+      extensionStatus: { ...this.extensionStatus },
+      widgets: clone<Record<string, string[]>>(this.widgets),
     };
   }
   async checkExternal() {
@@ -549,6 +620,7 @@ export class PiSession {
         "请使用桌面的 Agent 和对话树操作，控制命令不发送给模型。",
       );
     this.state = "running";
+    this.error = undefined;
     this.sendEvent("snapshot", this.snapshot());
     if (this.offline) {
       const command =
@@ -580,6 +652,7 @@ export class PiSession {
     } finally {
       this.offline?.setSlow(false);
       this.state = "idle";
+      this.activity.reset();
       this.revision++;
       this.fingerprint = await fileFingerprint(this.session.sessionFile!);
       this.sendEvent("snapshot", this.snapshot());
@@ -587,10 +660,12 @@ export class PiSession {
   }
   async abort() {
     this.state = "stopping";
+    this.sendEvent("snapshot", this.snapshot());
     for (const p of this.uiPending.values()) p(null);
     this.uiPending.clear();
     await this.session.abort();
     this.state = "idle";
+    this.activity.reset();
     this.fingerprint = await fileFingerprint(this.session.sessionFile!);
     return this.snapshot();
   }

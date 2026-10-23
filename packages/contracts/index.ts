@@ -6,11 +6,13 @@ export const methods = [
   "projects.add",
   "projects.list",
   "projects.update",
+  "projects.delete",
   "projects.relocate",
   "conversations.list",
   "conversations.create",
   "conversations.open",
   "conversations.update",
+  "conversations.delete",
   "conversations.import",
   "conversations.bindCwd",
   "chat.send",
@@ -69,6 +71,8 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     .object({ projectId: id, path: z.string().optional() })
     .strict(),
   "conversations.bindCwd": conversation,
+  "projects.delete": project,
+  "conversations.delete": conversation,
   "projects.update": z
     .object({
       projectId: id,
@@ -248,6 +252,7 @@ export type Project = {
   path: string;
   trusted: boolean;
   missing?: boolean;
+  deletedAt?: number;
 };
 export type Conversation = {
   id: string;
@@ -258,6 +263,7 @@ export type Conversation = {
   sessionDurable?: boolean;
   profile: string | null;
   archived: boolean;
+  deletedAt?: number;
   draft: string;
   updatedAt: number;
   parentId?: string;
@@ -322,6 +328,19 @@ export type Round = {
   children: Round[];
   pending?: boolean;
 };
+export type AgentActivity = {
+  phase:
+    | "idle"
+    | "thinking"
+    | "answering"
+    | "toolwait"
+    | "tools"
+    | "continuing"
+    | "retrying"
+    | "compacting";
+  tools: string[];
+  lastTool?: { name: string; ok: boolean };
+};
 export type Snapshot = {
   generation: string;
   sequence: number;
@@ -344,6 +363,9 @@ export type Snapshot = {
   error?: AppErrorDTO;
   checkpoints: Checkpoint[];
   contextEstimate?: number;
+  activity?: AgentActivity;
+  extensionStatus?: Record<string, string>;
+  widgets?: Record<string, string[]>;
 };
 export type Checkpoint = {
   version: 1;
@@ -357,7 +379,15 @@ export type Checkpoint = {
 };
 export type DesktopEvent = {
   protocolVersion: 1;
-  type: "snapshot" | "stream" | "terminal" | "fileChanged" | "ui" | "error";
+  type:
+    | "snapshot"
+    | "stream"
+    | "terminal"
+    | "fileChanged"
+    | "ui"
+    | "error"
+    | "agentStatus"
+    | "widget";
   conversationId?: string;
   projectId?: string;
   hostGeneration?: string;
@@ -372,6 +402,16 @@ export type DesktopAPI = {
     requestId?: string,
   ): Promise<T>;
   subscribe(listener: (event: DesktopEvent) => void): () => void;
+};
+export type DesktopResult<T> =
+  | { ok: true; result: T }
+  | { ok: false; error: AppErrorDTO };
+export type DesktopBridgeAPI = DesktopAPI & {
+  invokeResult<T = unknown>(
+    method: Method,
+    params?: Record<string, unknown>,
+    requestId?: string,
+  ): Promise<DesktopResult<T>>;
 };
 export type FileData = {
   path: string;
