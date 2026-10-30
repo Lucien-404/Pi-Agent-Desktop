@@ -238,7 +238,10 @@ try {
       assert(snap.tools.includes("read"));
       assert(snap.tools.includes("mcp__healthy__probe"));
       await page.reload();
-      await page.getByTitle("Agent 管理", { exact: true }).click();
+      await page.getByTitle("设置", { exact: true }).click();
+      await page
+        .getByRole("button", { name: "Agent 管理", exact: true })
+        .click();
       await page
         .getByRole("button", { name: "Unrestricted", exact: false })
         .click();

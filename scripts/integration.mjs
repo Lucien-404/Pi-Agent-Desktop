@@ -353,7 +353,7 @@ try {
     },
   );
   await check(
-    "M7 same-cwd serial / two projects parallel / cancellation",
+    "M7 same-cwd serial / Git exclusivity / two projects parallel / cancellation",
     async () => {
       const conversations = await call("conversations.list", {
         projectId: project.id,
@@ -382,6 +382,21 @@ try {
         (await call("host.snapshot", { conversationId: c.id })).state,
         "idle",
       );
+      await call("git.enable", { conversationId: c.id, initialize: true });
+      await call("chat.send", {
+        conversationId: c.id,
+        text: "/offline-slow exclusive Git task",
+      });
+      await assert.rejects(
+        call("chat.send", { conversationId: other.id, text: "must reject" }),
+        /同一目录/,
+      );
+      await assert.rejects(
+        call("terminals.create", { projectId: project.id }),
+        /正在执行任务/,
+      );
+      await call("chat.abort", { conversationId: c.id });
+      await call("git.disable", { projectId: project.id });
     },
   );
   await check(
@@ -529,9 +544,10 @@ try {
   );
   await mkdir("docs/evidence", { recursive: true });
   await writeFile(
-    process.env.PI_DESKTOP_EXE
-      ? "docs/evidence/installed-integration.json"
-      : "docs/evidence/integration.json",
+    process.env.PI_DESKTOP_REPORT ??
+      (process.env.PI_DESKTOP_EXE
+        ? "docs/evidence/installed-integration.json"
+        : "docs/evidence/integration.json"),
     JSON.stringify(
       { root, executable: process.env.PI_DESKTOP_EXE, reports, lifecycle },
       null,

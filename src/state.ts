@@ -102,6 +102,8 @@ type State = {
     { generation?: string; items: Record<string, string[]> }
   >;
   tabs: EditorTab[];
+  fileVisibility: { hidden: boolean; ignored: boolean };
+  outputDisplay: { collapseThinking: boolean; collapseTools: boolean };
   activeTab?: string;
   error?: AppErrorDTO;
   set: (patch: Partial<State>) => void;
@@ -114,6 +116,8 @@ export const useApp = create<State>((set, get) => ({
   streams: {},
   widgets: {},
   tabs: [],
+  fileVisibility: { hidden: false, ignored: false },
+  outputDisplay: { collapseThinking: true, collapseTools: true },
   set: (patch) => set(patch),
   accept: (id, snapshot) =>
     set({

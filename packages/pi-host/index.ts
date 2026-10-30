@@ -31,7 +31,16 @@ parent.on("message", async ({ data }) => {
     const params = (data.params ?? {}) as Record<string, unknown>;
     try {
       let result: unknown;
-      if (data.method === "profile.preflight") {
+      if (data.method === "sessions.list") {
+        process.env.PI_CODING_AGENT_DIR = String(params.agentDir);
+        const directory = SessionManager.create(
+          String(params.cwd),
+        ).getSessionDir();
+        result = {
+          directory,
+          sessions: await SessionManager.list(String(params.cwd), directory),
+        };
+      } else if (data.method === "profile.preflight") {
         result = await preflightProfile(
           String(params.cwd),
           String(params.agentDir),
@@ -71,6 +80,17 @@ parent.on("message", async ({ data }) => {
           case "send":
             await adapter.send(String(params.text));
             result = adapter.snapshot();
+            break;
+          case "steer":
+            await adapter.steer(String(params.text));
+            result = true;
+            break;
+          case "externalChanged":
+            result = await adapter.externalChanged();
+            break;
+          case "checkExternal":
+            await adapter.checkExternal();
+            result = true;
             break;
           case "abort":
             result = await adapter.abort();

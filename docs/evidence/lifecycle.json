@@ -1,13 +1,13 @@
 {
-  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi lifecycle EDuteU",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi lifecycle 9LxdlK",
   "conversations": 8,
   "idleHostCap": 4,
   "observedHosts": 4,
   "workingSetKB": [
-    162496,
-    161504,
-    161628,
-    162748
+    161624,
+    162108,
+    161688,
+    161420
   ],
   "crashResume": true,
   "staleRevisionRejected": true,

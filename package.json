@@ -1,6 +1,6 @@
 {
   "name": "pi-agent-desktop",
-  "version": "0.1.5",
+  "version": "0.1.9",
   "private": true,
   "description": "A native desktop workspace for Pi",
   "author": "pi-agent-desktop contributors",
@@ -29,7 +29,10 @@
     "icons": "node scripts/icons.mjs",
     "postinstall": "node scripts/native-rebuild.mjs",
     "package:win": "npm run build && electron-builder --win nsis --x64",
-    "package:dir": "npm run build && electron-builder --win --x64 --dir"
+    "package:dir": "npm run build && electron-builder --win --x64 --dir",
+    "test:session-interop": "node scripts/session-interop.mjs",
+    "test:interface": "node scripts/interface.mjs",
+    "test:dashboard": "node scripts/dashboard.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.2.0",
@@ -44,6 +47,7 @@
     "zod": "4.1.12"
   },
   "devDependencies": {
+    "@dagrejs/dagre": "1.1.5",
     "@electron/rebuild": "4.2.1",
     "@types/better-sqlite3": "7.6.13",
     "@types/dagre": "0.7.53",
@@ -51,26 +55,25 @@
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
+    "@xterm/addon-fit": "0.10.0",
+    "@xterm/xterm": "5.5.0",
+    "@xyflow/react": "12.9.3",
     "electron": "42.11.18",
     "electron-builder": "26.15.3",
     "electron-vite": "5.0.0",
     "eslint": "9.39.1",
-    "playwright": "1.56.1",
-    "prettier": "3.7.4",
-    "typescript": "5.9.3",
-    "typescript-eslint": "8.48.1",
-    "vite": "7.3.1",
-    "vitest": "4.0.15",
-    "@dagrejs/dagre": "1.1.5",
-    "@xterm/addon-fit": "0.10.0",
-    "@xterm/xterm": "5.5.0",
-    "@xyflow/react": "12.9.3",
     "lucide-react": "0.468.0",
     "monaco-editor": "0.55.1",
+    "playwright": "1.56.1",
+    "prettier": "3.7.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.48.1",
+    "vite": "7.3.1",
+    "vitest": "4.0.15",
     "zustand": "5.0.8"
   },
   "build": {

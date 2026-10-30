@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const methods = [
   "runtime.inspect",
+  "runtime.metrics",
   "projects.choose",
   "projects.pickDirectory",
   "projects.add",
@@ -10,6 +11,7 @@ export const methods = [
   "projects.delete",
   "projects.relocate",
   "conversations.list",
+  "conversations.sync",
   "conversations.create",
   "conversations.open",
   "conversations.update",
@@ -17,6 +19,7 @@ export const methods = [
   "conversations.import",
   "conversations.bindCwd",
   "chat.send",
+  "chat.steer",
   "chat.abort",
   "options.set",
   "tree.navigate",
@@ -63,6 +66,7 @@ const conversation = z.object({ conversationId: id }).strict();
 const file = z.object({ projectId: id, path: z.string().max(32768) });
 export const parameterSchemas: Record<Method, z.ZodType> = {
   "runtime.inspect": z.object({}).strict(),
+  "runtime.metrics": z.object({}).strict(),
   "projects.choose": z.object({}).strict(),
   "projects.pickDirectory": z.object({}).strict(),
   "projects.add": z
@@ -88,6 +92,7 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     })
     .strict(),
   "conversations.list": project,
+  "conversations.sync": project,
   "conversations.create": z
     .object({
       projectId: id,
@@ -102,6 +107,7 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
       title: z.string().max(200).optional(),
       archived: z.boolean().optional(),
       draft: z.string().max(200000).optional(),
+      reviewedAt: z.number().int().nonnegative().optional(),
     })
     .strict(),
   "conversations.import": project,
@@ -113,6 +119,9 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     })
     .strict(),
   "chat.abort": conversation,
+  "chat.steer": z
+    .object({ conversationId: id, text: z.string().min(1).max(200000) })
+    .strict(),
   "options.set": z
     .object({
       conversationId: id,
@@ -223,6 +232,17 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     .object({
       settings: z
         .object({
+          fileVisibility: z
+            .object({ hidden: z.boolean(), ignored: z.boolean() })
+            .strict()
+            .optional(),
+          outputDisplay: z
+            .object({
+              collapseThinking: z.boolean(),
+              collapseTools: z.boolean(),
+            })
+            .strict()
+            .optional(),
           defaultModel: z
             .object({ provider: id, id })
             .strict()
@@ -282,6 +302,8 @@ export type Conversation = {
   deletedAt?: number;
   draft: string;
   updatedAt: number;
+  completedAt?: number;
+  reviewedAt?: number;
   parentId?: string;
   searchText?: string;
   imported?: boolean;
@@ -307,6 +329,7 @@ export type Message = {
   exitCode?: number;
   timestamp?: number;
   stopReason?: string;
+  usage?: { output: number };
 };
 export type Entry = {
   id: string;
@@ -378,11 +401,29 @@ export type Snapshot = {
   models: { provider: string; id: string; name: string }[];
   error?: AppErrorDTO;
   checkpoints: Checkpoint[];
-  contextEstimate?: number;
+  contextUsage?: {
+    tokens: number | null;
+    contextWindow: number;
+    percent: number | null;
+  };
   activity?: AgentActivity;
   extensionStatus?: Record<string, string>;
   widgets?: Record<string, string[]>;
   warnings?: string[];
+  pendingGuidance?: string[];
+  outputMetrics?: OutputMetrics;
+};
+export type OutputMetrics = {
+  tokens: number;
+  tokensPerSecond: number | null;
+  estimated: boolean;
+  generating: boolean;
+};
+export type SystemMetrics = {
+  sampledAt: number;
+  cpuPercent: number | null;
+  memory: { used: number; total: number; percent: number };
+  gpu: { percent: number | null; sampledAt: number | null };
 };
 export type Checkpoint = {
   version: 1;
@@ -405,6 +446,7 @@ export type DesktopEvent = {
     | "error"
     | "notice"
     | "agentStatus"
+    | "outputMetrics"
     | "widget";
   conversationId?: string;
   projectId?: string;

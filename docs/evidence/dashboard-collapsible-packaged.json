@@ -1,0 +1,54 @@
+{
+  "date": "2026-10-30T13:26:04.372Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 仪表盘 xWKpgb",
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "checks": [
+    "typed system metrics report CPU and physical RAM; native GPU counter or explicit unavailable",
+    "dashboard defaults to a compact context meter and supports keyboard expansion/collapse",
+    "send button becomes pause without a separate stop button; abort preserves draft and ends real SDK task",
+    "Enter still sends guidance while the single action button remains pause",
+    "live output rate updates from native stream and reconciles with final Provider usage",
+    "context dashboard displays full token count and percentage using current model window",
+    "dashboard and composer fit six theme/size combinations plus compact window"
+  ],
+  "resource": {
+    "sampledAt": 1793366763603,
+    "cpuPercent": 21.499543170397438,
+    "memory": {
+      "used": 29153669120,
+      "total": 34049220608,
+      "percent": 85.62213348622208
+    },
+    "gpu": {
+      "percent": 14,
+      "sampledAt": 1793366761711
+    }
+  },
+  "finalOutput": {
+    "tokens": 128,
+    "tokensPerSecond": 53.91060812513733,
+    "estimated": false,
+    "generating": false
+  },
+  "screenshots": [
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-default-collapsed.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-streaming.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1280-800-dark.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1280-800-dark-collapsed.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1280-800-light.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1280-800-light-collapsed.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1440-900-dark.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1440-900-dark-collapsed.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1440-900-light.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1440-900-light-collapsed.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1920-1080-dark.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1920-1080-dark-collapsed.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1920-1080-light.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-1920-1080-light-collapsed.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-880-600-dark.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-880-600-dark-collapsed.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-880-600-light.png",
+    "docs/evidence/screenshots/dashboard-collapsible-packaged-880-600-light-collapsed.png"
+  ],
+  "pageErrors": []
+}

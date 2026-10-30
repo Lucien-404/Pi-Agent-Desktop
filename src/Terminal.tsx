@@ -7,10 +7,12 @@ export const terminalBacklog = new Map<string, string>();
 export default function Terminal({
   id,
   visible,
+  theme,
   onSelection,
 }: {
   id: string;
   visible: boolean;
+  theme: string;
   onSelection: (text: string) => void;
 }) {
   const element = useRef<HTMLDivElement>(null),
@@ -75,6 +77,32 @@ export default function Terminal({
       term.dispose();
     };
   }, [id]);
+  useEffect(() => {
+    if (terminal.current)
+      terminal.current.options.theme =
+        theme === "light"
+          ? {
+              background: "#f7f7f5",
+              foreground: "#262626",
+              cursor: "#262626",
+              selectionBackground: "#bdd7f4",
+              black: "#343434",
+              white: "#666666",
+              brightWhite: "#333333",
+              blue: "#245fb2",
+              brightBlue: "#245fb2",
+              green: "#267443",
+              brightGreen: "#267443",
+              yellow: "#8b6500",
+              brightYellow: "#8b6500",
+            }
+          : {
+              background: "#141414",
+              foreground: "#d9d9d9",
+              cursor: "#d9d9d9",
+              selectionBackground: "#40516a",
+            };
+  }, [theme]);
   useEffect(() => {
     if (visible) {
       fit.current?.fit();

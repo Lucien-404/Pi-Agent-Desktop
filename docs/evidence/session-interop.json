@@ -1,0 +1,24 @@
+{
+  "date": "2026-10-23T14:24:26.107Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 互通与并发 Rt2ny4",
+  "executable": "source build",
+  "checks": [
+    "native session discovery is read-only and desktop writes remain readable by native Pi",
+    "idle Host reloads terminal additions; stale writes refuse external changes",
+    "different-directory parallel tasks, same-directory exclusion, guidance and terminal input",
+    "tool summaries expose targets without expanding arguments; removed rail and settings persistence",
+    "terminal theme switches in place and workspace stays within six window sizes",
+    "legacy desktop copies publish durably without deleting originals; restart and tombstones deduplicate"
+  ],
+  "screenshots": [
+    "docs/evidence/screenshots/session-interop-parallel-guidance.png",
+    "docs/evidence/screenshots/session-interop-completed.png",
+    "docs/evidence/screenshots/session-interop-1280-800-light.png",
+    "docs/evidence/screenshots/session-interop-1280-800-dark.png",
+    "docs/evidence/screenshots/session-interop-1440-900-light.png",
+    "docs/evidence/screenshots/session-interop-1440-900-dark.png",
+    "docs/evidence/screenshots/session-interop-1920-1080-light.png",
+    "docs/evidence/screenshots/session-interop-1920-1080-dark.png"
+  ],
+  "pageErrors": []
+}

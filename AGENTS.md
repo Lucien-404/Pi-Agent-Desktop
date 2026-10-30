@@ -49,6 +49,7 @@ pi-agent-desktop/
 │   │   └── services/
 │   │       ├── workspace.ts          # 桌面业务编排：项目/对话/Profile/树/Git/恢复及写入协调
 │   │       ├── host.ts               # utilityProcess 启停、RPC 请求关联、事件转发、实际退出等待
+│   │       ├── metrics.ts            # CPU/内存与异步 Windows GPU 采样、缓存/超时和退出清理
 │   │       ├── coordinator.ts        # realpath/case 规范化 cwd 身份及非阻塞任务互斥
 │   │       ├── storage.ts            # SQLite 迁移、WAL/FULL、启动备份、索引/设置/草稿/journal
 │   │       ├── session-repair.ts     # 按对话完整链路迁移旧空索引、同步备份、持久计划与事务提交
@@ -60,6 +61,8 @@ pi-agent-desktop/
 │   ├── main.tsx                      # React 工作区、项目/对话/消息、菜单、导航操作、布局与快捷键
 │   ├── state.ts                      # Zustand 页面状态、快照接收、编辑标签、API 和错误展示入口
 │   ├── agent-status.ts               # 原生工作状态文案和 pi-subagents RPC widget 有界文本转换
+│   ├── ContextUsage.tsx              # SDK 上下文估计/实际模型窗口的进度与数字展示，保留未知状态
+│   ├── Dashboard.tsx                 # 输入区上方资源/token 速度/完整上下文数字与百分比
 │   ├── Projects.tsx                  # 项目命名/目录选择、折叠项目与对话导航
 │   ├── Panels.tsx                    # Agent 配置/权限表单、运行时设置和项目设置
 │   ├── Editor.tsx                    # 懒加载 Monaco、Worker、文本编辑/Diff、主题与行号定位
@@ -74,6 +77,7 @@ pi-agent-desktop/
 │   ├── pi-adapter/
 │   │   ├── session.ts                # PiSession/Runtime、订阅、导航/fork、选项、UI 桥和生效快照
 │   │   ├── activity.ts               # SDK 活动状态投影、并行工具调用和 settled 清理
+│   │   ├── output-metrics.ts         # 原生输出分片/Provider 用量的本轮速度投影，估算显式标记
 │   │   ├── resources.ts              # 静态资源发现、Profile 装载入口、能力选择和内置工具集合
 │   │   ├── mcp.ts                    # 官方 McpClient、选定配置连接、直接工具注册与连接释放
 │   │   ├── lease.ts                  # 会话文件独占写租约、失效 PID 回收及 SHA-256 外部改写指纹
@@ -136,6 +140,9 @@ pi-agent-desktop/
 │   ├── profile-recovery.mjs          # 空会话切换、真实索引漂移自动迁移 UI、跨重启计划与历史保护
 │   ├── optimization.mjs              # 切换计时、技能/widget、授权 UI、主题选项与删除保护/重启
 │   ├── desktop-updates.mjs           # 项目侧栏、缺省权限、MCP 降级、默认模型重启与实际扩展隔离专项
+│   ├── session-interop.mjs           # 原生会话发现/互读、外部保护、指导/终端/后台状态、设置及打包专项
+│   ├── interface.mjs                 # 原生菜单、无卡片输出、设置/Agent 管理、动态模型窗口及重启专项
+│   ├── dashboard.mjs                 # 暂停/草稿、指导、实际资源、原生 token 速度与八种主题尺寸
 │   ├── agent-status.mjs              # 原生状态/RPC widget、真实工具、取消/项目隔离与六种主题尺寸
 │   ├── integration.mjs               # 真实 Electron typed API 的项目/聊天/树/Git/Profile/协调集成
 │   ├── e2e.mjs                       # 实际窗口交互、搜索、编辑器、终端、主题/尺寸截图和重启
@@ -148,7 +155,9 @@ pi-agent-desktop/
 │   ├── fixtures/
 │   │   └── mcp-server.mjs            # 本地测试 MCP 服务、启动标记与可断言的工具响应
 │   └── unit/
+│       ├── coordinator.test.ts       # 同目录互斥、跨目录并行和终端输入标记不释放任务锁
 │       ├── activity.test.ts          # 活动边界、并行工具、状态文案与畸形 RPC widget
+│       ├── metrics.test.ts           # CPU/GPU 聚合、用量校正、取消估算与排除工具等待
 │       ├── git.test.ts               # 真实临时 Git：文件/二进制/ignored/hooks/拒绝范围与锁
 │       └── tree.test.js              # 回合树边界、工具配对/空分支、扁平数据与 1,000 轮映射
 └── docs/
@@ -233,8 +242,8 @@ pi-agent-desktop/
 - `contracts` 不得导入 Electron 或 Pi；Renderer 只能通过 typed preload 调用注册方法，不能直接使用文件系统、shell、SDK 或迁移插件。
 - SDK 调用集中在 adapter/host 和有归属的 migrated-profile；Main 业务通过 Host RPC 编排。`electron/main/m0.ts` 是专门的运行探针，不是生产 Agent 循环。
 - Pi JSONL 是正文、原生树和分支位置的事实来源；SQLite 保存索引、草稿、布局、设置、请求回执和操作日志，不建立平行 transcript，不保存模型凭据。
-- 应用数据目录由 `app.getPath('userData')` 决定，`state.sqlite` 旁有启动备份，会话位于该目录的 `sessions/`。默认 Pi agentDir 是 `~/.pi/agent`，两者不要混淆。
-- 一个真实 cwd 同时只允许一个应用写任务；当前策略是忙时拒绝，不是排队。路径身份使用 realpath，并处理 Windows 大小写。Git common-dir 短锁非阻塞，不要引入持有 cwd 租约后排队等待仓库锁的路径。
+- 应用数据目录由 `app.getPath('userData')` 决定，`state.sqlite` 旁有启动备份。0.1.6 起会话使用 Pi agentDir 下按 cwd 编码的原生 `sessions/` 子目录；旧 userData/sessions 在空闲时复制发布并保留原文件。默认 Pi agentDir 是 `~/.pi/agent`，两者不要混淆。
+- 一个真实 cwd 同时只允许一个应用写任务；按用户确认仅不同 cwd 的 Agent 可并行。普通非 Git Agent 租约允许用户终端输入，但不释放锁，不允许第二个 Agent 或文件恢复；当前策略是忙时拒绝，不是排队。路径身份使用 realpath，并处理 Windows 大小写。Git common-dir 短锁非阻塞，不要引入持有 cwd 租约后排队等待仓库锁的路径。
 - 每份会话只有一个应用 writer。generation/sequence/revision 用于拒绝旧事件和旧请求；SDK settled 后还可能在做轮后 Git 事务，不能提前释放租约或回收 Host。
 - 原生树在 IPC 中传输扁平 entry/parentId/label，Renderer 还原显示关系；不要恢复深层树的递归 JSON/IPC 克隆，否则大树可能再次无法打开。
 - Git、JSONL、SQLite 之间是持久日志加补偿，不是跨系统原子提交。源备份必须在文件切换前可达；未完成 journal 阻断新写操作。不得靠清除 journal 或关闭同步绕过恢复。
@@ -271,6 +280,9 @@ npm run build
 npm run test:integration
 npm run test:optimization
 npm run test:agent-status
+npm run test:session-interop
+npm run test:interface
+npm run test:dashboard
 npm run test:e2e
 node scripts/recovery.mjs
 node scripts/lifecycle.mjs
@@ -299,9 +311,11 @@ node scripts/installer-smoke.mjs
 | `PI_DESKTOP_DATA_DIR`         | Main userData 覆盖；测试将 SQLite、会话和设置写入新临时目录                      |
 | `PI_DESKTOP_AGENT_DIR`        | Workspace 的 Pi 资源/认证目录覆盖；测试必须指向新临时 agentDir                   |
 | `PI_DESKTOP_OFFLINE=1`        | 启用测试 Provider，仍走真实 Pi loop/hook/工具；正常产品默认不开启                |
+| `PI_DESKTOP_OFFLINE_TOKEN_RATE` | 仅离线 faux Provider 的分片速率；dashboard 专项使用 60，以实际 SDK stream 验证速度显示 |
 | `PI_CODING_AGENT_DIR`         | SDK/迁移发现使用的 agentDir；由 adapter 或测试 runner 设置，勿指向真实凭据做测试 |
 | `PI_DESKTOP_TEST_NO_DIALOG=1` | 离线测试时跳过运行任务的退出确认；不是一般权限放行                               |
 | `PI_DESKTOP_EXTENSION_ROOT` | 仅 desktop-updates 专项可选的已安装扩展源码目录；测试仍隔离 HOME/agentDir 并使用离线模型，不读取该目录以外的用户配置 |
+| `PI_DESKTOP_REPORT` | integration 脚本可选的报告路径；区分直接打包验证与真实 installed-* 安装证据 |
 | `PI_DESKTOP_EXE`              | integration/e2e 改为启动安装 exe，并写入 installed-\* 报告                       |
 | `PI_DESKTOP_PROBE_ROOT`       | --runtime-probe 的临时文件、SQLite 和结果目录                                    |
 | `PI_DESKTOP_FAIL_PHASE`       | 仅 offline 下在指定恢复阶段抛出失败，测试正常补偿                                |

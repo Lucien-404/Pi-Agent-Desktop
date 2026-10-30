@@ -20,11 +20,10 @@ import {
   Bot,
   Search,
   X,
-  PanelLeftClose,
   Sun,
   Moon,
   Send,
-  Square,
+  Pause,
   Archive,
   RefreshCw,
   Save,
@@ -42,7 +41,9 @@ import {
   textContent,
   type EditorTab,
 } from "./state";
-import { AgentPanel, SettingsPanel } from "./Panels";
+import { SettingsPanel } from "./Panels";
+import { ContextUsage } from "./ContextUsage";
+import { Dashboard } from "./Dashboard";
 import { NewProject, ProjectList } from "./Projects";
 import Terminal, { terminalBacklog } from "./Terminal";
 import type {
@@ -57,6 +58,19 @@ import type {
 } from "../packages/contracts";
 import "./styles.css";
 import { agentStatus, widgetLines } from "./agent-status";
+function toolTarget(args: unknown): string {
+  if (!args || typeof args !== "object") return String(args ?? "");
+  const a = args as Record<string, unknown>;
+  const primary =
+    a.command ??
+    a.path ??
+    a.file_path ??
+    a.filePath ??
+    a.url ??
+    a.query ??
+    a.pattern;
+  return typeof primary === "string" ? primary : JSON.stringify(args);
+}
 const Editor = lazy(() => import("./Editor")),
   Tree = lazy(() => import("./Tree"));
 type Modal = { title: string; body: ReactNode; onCancel?: () => void };
@@ -132,9 +146,8 @@ function FileTree({
   options?: { hidden: boolean; ignored: boolean };
 }) {
   const [items, setItems] = useState<FileItem[]>([]),
-    [expanded, setExpanded] = useState<string[]>([]),
-    [hidden, setHidden] = useState(false),
-    [ignored, setIgnored] = useState(false);
+    [expanded, setExpanded] = useState<string[]>([]);
+  const { hidden, ignored } = useApp((s) => s.fileVisibility);
   useEffect(() => {
     const load = () =>
       api
@@ -148,26 +161,6 @@ function FileTree({
   }, [project.id, path]);
   return (
     <div className="file-tree">
-      {!path && (
-        <div>
-          <label className="hidden-switch">
-            <input
-              type="checkbox"
-              checked={hidden}
-              onChange={(e) => setHidden(e.target.checked)}
-            />
-            显示隐藏文件
-          </label>
-          <label className="hidden-switch">
-            <input
-              type="checkbox"
-              checked={ignored}
-              onChange={(e) => setIgnored(e.target.checked)}
-            />
-            显示忽略文件
-          </label>
-        </div>
-      )}
       {items
         .filter(
           (item) =>
@@ -230,6 +223,7 @@ function MessageView({
   onOpen: (path: string) => void;
 }) {
   const [fullOutput, setFullOutput] = useState(false);
+  const display = useApp((s) => s.outputDisplay);
   const text = textContent(message),
     blocks = Array.isArray(message.content) ? message.content : [];
   if (message.role === "user")
@@ -240,7 +234,12 @@ function MessageView({
     );
   if (message.role === "toolResult")
     return (
-      <details className={"tool-card " + (message.isError ? "failed" : "")}>
+      <details
+        className={
+          "output-disclosure tool-output " + (message.isError ? "failed" : "")
+        }
+        open={!display.collapseTools}
+      >
         <summary>
           {message.isError ? "×" : "✓"} {message.toolName} <span>工具结果</span>
         </summary>
@@ -257,7 +256,11 @@ function MessageView({
       {blocks
         .filter((b) => b.type === "thinking")
         .map((b, i) => (
-          <details className="thinking" key={i}>
+          <details
+            className="output-disclosure thinking"
+            key={i}
+            open={!display.collapseThinking}
+          >
             <summary>思考过程</summary>
             <pre>{b.thinking}</pre>
           </details>
@@ -308,9 +311,14 @@ function MessageView({
       {blocks
         .filter((b) => b.type === "toolCall")
         .map((b, i) => (
-          <details className="tool-card" key={i}>
+          <details
+            className="output-disclosure tool-output"
+            key={i}
+            open={!display.collapseTools}
+          >
             <summary>
               ↗ {b.name} <span>调用</span>
+              <code className="tool-target">{toolTarget(b.arguments)}</code>
             </summary>
             <pre>{JSON.stringify(b.arguments, null, 2)}</pre>
           </details>
@@ -367,6 +375,7 @@ function App() {
     settingsRef = useRef<Record<string, unknown>>({}),
     editorDrafts = useRef<Record<string, Record<string, string>>>({}),
     loadingProject = useRef(false);
+  const submitting = useRef(false);
   const tab = tabs.find(
       (t) => t.key === activeTab && t.projectId === project?.id,
     ),
@@ -387,10 +396,10 @@ function App() {
       },
     });
   };
-  const refreshList = async (projectId = project?.id) => {
+  const refreshList = async (projectId = project?.id, sync = false) => {
     if (!projectId) return;
     const conversations = await api.invoke<Conversation[]>(
-      "conversations.list",
+      sync ? "conversations.sync" : "conversations.list",
       { projectId },
     );
     if (useApp.getState().project?.id === projectId)
@@ -402,8 +411,17 @@ function App() {
       setGit(await api.invoke("git.inspect", { projectId: project.id }));
   };
   const openConversation = async (c: Conversation) => {
-    setDraft(c.draft);
-    state.set({ conversation: c, error: undefined });
+    const current = useApp.getState().conversation;
+    const sameSelection = current?.id === c.id;
+    if (!sameSelection) setDraft(c.draft);
+    state.set({ conversation: sameSelection ? current : c, error: undefined });
+    if ((c.completedAt ?? 0) > (c.reviewedAt ?? 0)) {
+      await api.invoke("conversations.update", {
+        conversationId: c.id,
+        reviewedAt: Date.now(),
+      });
+      void refreshList(c.projectId).catch(report);
+    }
     setTree(false);
     setSelectedRound(undefined);
     stick.current = true;
@@ -442,7 +460,7 @@ function App() {
     setGit(undefined);
     setDraft("");
     const conversations = await api.invoke<Conversation[]>(
-      "conversations.list",
+      "conversations.sync",
       { projectId: p.id },
     );
     if (useApp.getState().project?.id !== p.id) return;
@@ -457,7 +475,7 @@ function App() {
               settingsRef.current.activeConversation) && !c.archived,
       ) ||
       conversations.find((c) => !c.archived);
-    if (saved) await openConversation(saved);
+    if (saved && !useApp.getState().conversation) await openConversation(saved);
     if (useApp.getState().project?.id !== p.id) return;
     for (const path of workspace?.tabs ?? []) {
       const key = p.id + ":" + path;
@@ -639,24 +657,41 @@ function App() {
       .catch(report);
   };
   const send = async () => {
-    if (!conversation || !snapshot || !draft.trim() || running) return;
+    if (
+      !conversation ||
+      !snapshot ||
+      !draft.trim() ||
+      submitting.current ||
+      snapshot.state === "stopping"
+    )
+      return;
     clearTimeout(draftTimer.current);
+    submitting.current = true;
     try {
       await api.invoke("conversations.update", {
         conversationId: conversation.id,
         draft,
       });
-      await api.invoke("chat.send", {
+      await api.invoke(running ? "chat.steer" : "chat.send", {
         conversationId: conversation.id,
         text: draft,
-        expectedRevision: snapshot?.revision,
+        ...(!running ? { expectedRevision: snapshot.revision } : {}),
       });
-      setDraft("");
       stick.current = true;
-      useApp.getState().set({ conversation: { ...conversation, draft: "" } });
-      await refreshList();
+      const latest = useApp.getState().conversation;
+      if (latest?.id === conversation.id && latest.draft === draft) {
+        setDraft("");
+        useApp.getState().set({ conversation: { ...latest, draft: "" } });
+        await api.invoke("conversations.update", {
+          conversationId: conversation.id,
+          draft: "",
+        });
+      }
+      await refreshList(conversation.projectId);
     } catch (e) {
       report(e);
+    } finally {
+      submitting.current = false;
     }
   };
   const openFile = async (path: string) => {
@@ -1123,6 +1158,23 @@ function App() {
         string,
         Record<string, string>
       >;
+      state.set({
+        fileVisibility: (settings.fileVisibility as {
+          hidden: boolean;
+          ignored: boolean;
+        }) ?? { hidden: false, ignored: false },
+        outputDisplay: {
+          collapseThinking:
+            (
+              settings.outputDisplay as
+                | { collapseThinking?: boolean }
+                | undefined
+            )?.collapseThinking !== false,
+          collapseTools:
+            (settings.outputDisplay as { collapseTools?: boolean } | undefined)
+              ?.collapseTools !== false,
+        },
+      });
       setTheme(String(settings.theme || "dark"));
       setLayout(String(settings.layout || "full"));
       setChatWidth(Number(settings.chatWidth) || 45);
@@ -1140,7 +1192,10 @@ function App() {
     () =>
       api.subscribe((event) => {
         const store = useApp.getState();
-        if (event.type === "agentStatus" && event.conversationId) {
+        if (
+          (event.type === "agentStatus" || event.type === "outputMetrics") &&
+          event.conversationId
+        ) {
           const existing = store.snapshots[event.conversationId];
           if (
             !existing ||
@@ -1148,10 +1203,13 @@ function App() {
             (event.sequence ?? 0) <= existing.sequence
           )
             return;
-          const status = event.payload as Pick<
-            Snapshot,
-            "activity" | "extensionStatus"
-          >;
+          const status =
+            event.type === "outputMetrics"
+              ? { outputMetrics: event.payload as Snapshot["outputMetrics"] }
+              : (event.payload as Pick<
+                  Snapshot,
+                  "activity" | "extensionStatus"
+                >);
           store.set({
             snapshots: {
               ...store.snapshots,
@@ -1261,6 +1319,23 @@ function App() {
           if (previous && event.sequence && previous.sequence > event.sequence)
             return;
           store.accept(id, next);
+          if (
+            next.state === "idle" &&
+            previous &&
+            (previous.state === "running" || previous.state === "stopping")
+          ) {
+            const projectId =
+              event.projectId ||
+              store.conversations.find((c) => c.id === id)?.projectId;
+            void (async () => {
+              if (store.conversation?.id === id)
+                await api.invoke("conversations.update", {
+                  conversationId: id,
+                  reviewedAt: Date.now(),
+                });
+              if (projectId) await refreshList(projectId);
+            })().catch(report);
+          }
         }
         if (event.type === "stream" && id) {
           const existing = store.snapshots[id];
@@ -1435,7 +1510,7 @@ function App() {
         <span className="brand">
           <span className="pi-mark" aria-hidden="true" />
           <span className="brand-name">
-            pi <small>DESKTOP</small>
+            <small>DESKTOP</small>
           </span>
         </span>
         <div className="breadcrumb" data-project-id={project?.id}>
@@ -1461,6 +1536,9 @@ function App() {
             <option value="chat">对话专注</option>
             <option value="files">文件专注</option>
           </select>
+          <button title="切换左栏" onClick={() => setSidebar(!sidebar)}>
+            <Files size={16} />
+          </button>
           <button
             title="切换主题"
             onClick={() => setAppearance(theme === "dark" ? "light" : "dark")}
@@ -1478,6 +1556,22 @@ function App() {
                     theme={theme}
                     onTheme={setAppearance}
                     onDeleteProject={deleteProject}
+                    onActivate={activate}
+                    canActivate={!!snapshot && !running && !switchingAgent}
+                    onProfilesChanged={(items) => {
+                      if (useApp.getState().project?.id === project?.id)
+                        setProfiles(items);
+                    }}
+                    onSyncSessions={async () => {
+                      await refreshList(undefined, true);
+                      if (conversation)
+                        state.accept(
+                          conversation.id,
+                          await api.invoke<Snapshot>("host.snapshot", {
+                            conversationId: conversation.id,
+                          }),
+                        );
+                    }}
                   />
                 ),
               })
@@ -1487,32 +1581,6 @@ function App() {
           </button>
         </div>
       </header>
-      <nav className="rail">
-        <button title="项目列表" onClick={() => setSidebar(true)}>
-          <FolderOpen size={20} />
-        </button>
-        <button
-          title="Agent 管理"
-          disabled={!project}
-          onClick={() =>
-            project &&
-            setModal({
-              title: "Agent 配置与能力",
-              body: <AgentPanel project={project} onActivate={activate} />,
-            })
-          }
-        >
-          <Bot size={20} />
-        </button>
-
-        <button
-          className="rail-bottom"
-          title="切换左栏"
-          onClick={() => setSidebar(!sidebar)}
-        >
-          <PanelLeftClose size={19} />
-        </button>
-      </nav>
       <aside className="sidebar">
         <button
           className="new-project-button"
@@ -1524,6 +1592,13 @@ function App() {
         <div className="section-head">
           <span>项目</span>
           <div>
+            <button
+              title="同步 Pi 会话"
+              disabled={!project}
+              onClick={() => void refreshList(undefined, true).catch(report)}
+            >
+              <RefreshCw size={14} />
+            </button>
             <button
               title="导入 Pi 会话"
               disabled={!project}
@@ -1893,6 +1968,24 @@ function App() {
                           theme={theme}
                           onTheme={setAppearance}
                           onDeleteProject={deleteProject}
+                          onActivate={activate}
+                          canActivate={
+                            !!snapshot && !running && !switchingAgent
+                          }
+                          onProfilesChanged={(items) => {
+                            if (useApp.getState().project?.id === project?.id)
+                              setProfiles(items);
+                          }}
+                          onSyncSessions={async () => {
+                            await refreshList();
+                            if (conversation)
+                              state.accept(
+                                conversation.id,
+                                await api.invoke<Snapshot>("host.snapshot", {
+                                  conversationId: conversation.id,
+                                }),
+                              );
+                          }}
                         />
                       ),
                     })
@@ -1962,6 +2055,7 @@ function App() {
             </button>
           </div>
         )}
+        <Dashboard snapshot={snapshot} />
         <div className="composer">
           {conversation &&
             state.widgets[conversation.id]?.generation ===
@@ -2084,11 +2178,23 @@ function App() {
               )}
             </select>
           </div>
+          {!!snapshot?.pendingGuidance?.length && (
+            <div className="pending-guidance" role="status">
+              <small>指导消息等待送达</small>
+              {snapshot.pendingGuidance.map((text, i) => (
+                <p key={i}>{text}</p>
+              ))}
+            </div>
+          )}
           <textarea
             ref={composer}
             aria-label="消息输入"
             placeholder={
-              conversation ? "描述任务，或提出问题…" : "先选择项目并新建对话"
+              conversation
+                ? running
+                  ? "发送指导，调整当前任务…"
+                  : "描述任务，或提出问题…"
+                : "先选择项目并新建对话"
             }
             value={draft}
             disabled={!conversation}
@@ -2113,7 +2219,9 @@ function App() {
                 snapshot?.profile || "默认 Pi",
                 extensionDetails,
                 runtime?.offline ? "离线 Provider · 真实 Pi Agent loop" : "",
-                "Enter 发送 · Shift+Enter 换行",
+                running
+                  ? "Enter 发送指导 · Shift+Enter 换行"
+                  : "Enter 发送 · Shift+Enter 换行",
               ]
                 .filter(Boolean)
                 .join("\n")}
@@ -2121,31 +2229,44 @@ function App() {
               <span className="work-indicator" aria-hidden="true" />
               <span>{workStatus.text}</span>
             </small>
-            {running ? (
-              <button
-                onClick={() =>
-                  conversation &&
-                  void api
-                    .invoke<Snapshot>("chat.abort", {
-                      conversationId: conversation.id,
-                    })
-                    .then((s) => state.accept(conversation.id, s))
-                    .catch(report)
+            <button
+              aria-label={
+                running
+                  ? snapshot?.state === "stopping"
+                    ? "正在暂停"
+                    : "暂停生成"
+                  : "发送消息"
+              }
+              title={running ? "中断当前生成，保留已有输出和草稿" : "发送消息"}
+              className={`send-button${running ? " is-running" : ""}`}
+              disabled={
+                !conversation ||
+                !snapshot ||
+                (!running && !draft.trim()) ||
+                snapshot.state === "stopping"
+              }
+              onClick={() => {
+                if (!running) {
+                  void send();
+                  return;
                 }
-              >
-                <Square size={12} />
-                停止
-              </button>
-            ) : (
-              <button
-                aria-label="发送消息"
-                className="send-button"
-                disabled={!conversation || !snapshot || !draft.trim()}
-                onClick={() => void send()}
-              >
-                <Send size={15} />
-              </button>
-            )}
+                if (!conversation || !snapshot) return;
+                const id = conversation.id;
+                state.accept(id, { ...snapshot, state: "stopping" });
+                void api
+                  .invoke<Snapshot>("chat.abort", { conversationId: id })
+                  .then((s) => state.accept(id, s))
+                  .catch((error) => {
+                    report(error);
+                    void api
+                      .invoke<Snapshot>("host.snapshot", { conversationId: id })
+                      .then((s) => state.accept(id, s))
+                      .catch(report);
+                  });
+              }}
+            >
+              {running ? <Pause size={15} /> : <Send size={15} />}
+            </button>
           </div>
         </div>
       </main>
@@ -2319,6 +2440,7 @@ function App() {
                 key={t.id}
                 id={t.id}
                 visible={t.projectId === project?.id && t.id === terminalId}
+                theme={theme}
                 onSelection={setSelection}
               />
             ))}
@@ -2413,8 +2535,7 @@ function App() {
                     <div>
                       <dt>上下文用量</dt>
                       <dd>
-                        约 {snapshot.contextEstimate}{" "}
-                        tokens（展示历史估计；最终请求再次过滤）
+                        <ContextUsage usage={snapshot.contextUsage} />
                       </dd>
                     </div>
                   </dl>

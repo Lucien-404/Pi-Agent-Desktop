@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-10-23T09:03:37.010Z",
-  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 切换与删除 PIx0Wt",
+  "generatedAt": "2026-10-23T14:17:35.261Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 切换与删除 7SVWYT",
   "baseline": false,
   "timingsMilliseconds": [
-    1141,
-    1164,
-    1150,
-    1138
+    1138,
+    1365,
+    1282,
+    1253
   ],
   "checks": [
     "unknown skills fail before Host replacement and without changing native history",

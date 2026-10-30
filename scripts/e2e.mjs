@@ -170,7 +170,8 @@ try {
   await page.locator(".react-flow__node").first().click();
   await page.getByText("节点预览 · 文件与上下文未改变").waitFor();
   await page.screenshot({ path: "docs/evidence/screenshots/tree.png" });
-  await page.getByTitle("Agent 管理").click();
+  await page.getByTitle("设置", { exact: true }).click();
+  await page.getByRole("button", { name: "Agent 管理", exact: true }).click();
   await page.getByRole("button", { name: "＋ 新建 Agent" }).click();
   await page.getByRole("button", { name: "保存并校验" }).click();
   await page.getByText("已保存并校验，需单独激活后生效。").waitFor();

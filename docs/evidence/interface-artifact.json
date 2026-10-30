@@ -1,0 +1,213 @@
+{
+  "date": "2026-10-24T12:51:07.0575695Z",
+  "version": "0.1.7",
+  "installer": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.7.exe",
+  "bytes": 132552196,
+  "sha256": "87ace8c136b7cf89e5cd2634a8e11b86d193ac6873caf04a6373b0db51f80526",
+  "signature": "NotSigned",
+  "lockSha256": "06b1340bcff23f84fdc8d98cba51201ffcf467f0164fd3f662303a0131ed06ce",
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "distributedFileCount": 48,
+  "allDistributedFilesMatch": true,
+  "files": [
+    {
+      "path": "out/main/host.js",
+      "matches": true
+    },
+    {
+      "path": "out/main/index.js",
+      "matches": true
+    },
+    {
+      "path": "out/main/m0.js",
+      "matches": true
+    },
+    {
+      "path": "out/main/chunks/index-CuYXTaYa.js",
+      "matches": true
+    },
+    {
+      "path": "out/preload/index.cjs",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/index.html",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/pi-app.png",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/pi.svg",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/codicon-ngg6Pgfi.ttf",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/Editor-BVh6A5SU.css",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/Editor-DPwz3qWy.js",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/editor.worker-0LA2xM0q.js",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/index-BOwA67v_.css",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/index-DIbE8oZF.js",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/javascript-CHDHQpzM.js",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/markdown-BFxVWTOG.js",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/powershell-COWaemsV.js",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/python-qsnl-mEg.js",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/shell-DiJ1NA_G.js",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/Tree-0fWZKu3-.js",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/Tree-BZV40eAE.css",
+      "matches": true
+    },
+    {
+      "path": "out/renderer/assets/typescript-Cy7h12ci.js",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/index.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/LICENSE",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/scripts/load-source.mjs",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/scripts/verify-isolation.mjs",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/scripts/verify-mcp-domain.mjs",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/scripts/verify-prompt-filter.mjs",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/scripts/verify-sdk.mjs",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/agent-loader.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/agent-manager.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/agent-state.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/capability-policy.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/commands.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/compaction-manager.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/context-manager.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/extension-manager.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/index.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/model-manager.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/profile-runtime.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/profile.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/prompt-filter.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/prompt-manager.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/provider-boundary.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/request-policy.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/skill-manager.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/tool-manager.ts",
+      "matches": true
+    },
+    {
+      "path": "packages/migrated-profile/src/ui/agent-selector.ts",
+      "matches": true
+    }
+  ],
+  "verificationReports": [
+    "interface.json",
+    "interface-packaged.json",
+    "interface-packaged-integration.json",
+    "packaged-runtime.json"
+  ],
+  "installationPerformed": false
+}

@@ -17,11 +17,18 @@ import { join } from "node:path";
 
 export async function offlineRuntime(agentDir: string) {
   const core = createFauxCore({
+    tokensPerSecond:
+      Number(process.env.PI_DESKTOP_OFFLINE_TOKEN_RATE) || undefined,
     api: "openai-completions",
     provider: "desktop-offline",
     models: [
       { id: "faux-1", name: "Faux Model", reasoning: true },
-      { id: "faux-2", name: "Faux Alternate", reasoning: true },
+      {
+        id: "faux-2",
+        name: "Faux Alternate",
+        reasoning: true,
+        contextWindow: 373123,
+      },
     ],
   });
   const requests: unknown[] = [];

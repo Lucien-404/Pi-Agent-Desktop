@@ -1,5 +1,41 @@
 # 执行进度
 
+## 0.1.9：仪表盘默认折叠（2026-10-30）
+
+- 按后续反馈，将仪表盘默认收起为一行上下文进度条和百分比，不显示标题、资源数字或完整 token 数。点击展开原完整仪表盘，点击标题收起；按钮提供 aria-expanded/controls，支持 Enter/空格。
+- 收起时停止 Renderer 资源轮询，展开后立即采样；Pi 上下文与输出统计仍由原有快照/事件提供。保留未知用量、满载提示和实际模型窗口语义。
+- 已通过 lint/typecheck、源码 build、7 组 dashboard 专项和 6 组 interface 专项；验证默认高度、鼠标/键盘切换、收起前后百分比一致及八种主题尺寸的两种状态，并复验设置、Agent 和重启。pageErrors=[]，已目视检查深色标准窗口与浅色紧凑窗口截图。界面专项首次遇到“模型”匹配进度条的定位歧义，改为精确定位并保留原断言重跑通过。打包结果另行登记，不沿用 0.1.8 的产物证明新界面通过。
+- 0.1.9 最终直接打包 exe 的 7 组 dashboard 专项通过，pageErrors=[]；SDK/SQLite/实际 PTY 探针通过，48 个分发代码/资源哈希一致。NSIS 为 132,558,754 bytes、NotSigned，SHA-256 `a5d480688f9fe58c5422bd6bf0b3e12e596955d1a4f02d523e676387fdcc4d92`；见 dashboard-collapsible-packaged.json / dashboard-collapsible-packaged-runtime.json / dashboard-collapsible-distribution.json / dashboard-collapsible-artifact.json。包内文档为构建时状态，最终结果以当前报告为准。本轮未执行安装/卸载或无关 SDK/恢复/压力全量回归。
+
+## 0.1.8：暂停按钮与运行仪表盘（2026-10-30）
+
+- 输入框移除独立停止按钮；同一发送键工作中切换为暂停图标，调用原有 SDK abort 并等待实际结束，保留输出和草稿。运行中 Enter 继续发送指导，不新增 Agent loop。
+- 输入区上方增加仪表盘：整机 CPU、GPU 最繁忙引擎、物理内存，以及当前对话本轮平均输出 token/s。资源通过受限 typed API 从 Main 读取；GPU 异步隐藏查询、有超时/缓存/失败退避和退出清理，计数不可用时显示未知。
+- 上下文移入仪表盘，直接显示完整 token 数 / 实际模型窗口与百分比，保留 SDK 估计与压缩后未知的语义。输出速度实时估算标记 ≈，成功结束以 Provider 用量校正；计时排除首分片前和工具等待，不承诺商业模型计费精度。
+- 已执行 npm ci、lint/typecheck、14 unit、源码 build、M0/迁移、adapter 和 11 组桌面 integration；新增 dashboard 六组专项的暂停/草稿、Enter 指导、原生流式速度/最终用量、模型容量和六种主题尺寸及 880×600 紧凑窗口通过，pageErrors=[]。首轮并发验收暴露 GPU 冷启动 4 秒超时偏紧，改为异步 8 秒上限和 10 秒失败重试后，源码复验已读到真实 GPU 占用；打包结果将在完成后登记。
+- 保留接手时已有修改；既有 dirty 证据在执行旧脚本前备份，新增结果另写 dashboard-*。不使用用户凭据，不安装/卸载，不改既有安装登记。
+- 最终 0.1.8 NSIS 为 132,557,053 bytes、NotSigned，SHA-256 `473e5518716fdf9cc884bb0a208d687f8a7e1f5e01de74fec0acf0b6b8642001`。源码与直接打包 exe 各六组 dashboard 专项通过，pageErrors=[]；打包 SDK/SQLite/PTY 探针通过，48 个分发代码/资源哈希一致。见 dashboard.json / dashboard-packaged.json / dashboard-packaged-runtime.json / dashboard-distribution.json / dashboard-artifact.json。包内文档为构建时状态，后生成记录以当前报告为准；没有执行本版安装/卸载、完整 SIGKILL 恢复或长期压力测试。
+
+## 0.1.7：沉浸式输出、设置栏目与模型上下文（2026-10-24）
+
+- 移除 Electron 原生菜单，Alt 不再弹出 File/Edit/View/Window。思考、工具调用与结果取消卡片边框/底色，保留轻量展开入口、错误状态与长输出按需加载。
+- 设置改为左侧“一般设置 / Agent 管理”、右侧滚动内容；主题、文件显示、思考及工具的默认折叠可持久保存。保留会话同步、项目权限/管理及运行时检测。Agent 表单在栏目切换时保留草稿，保存后同步聊天区列表；没有空闲对话时明确禁用激活并提示，管理入口在无项目时也说明下一步。
+- 输入框底部增加上下文进度条与 tokens/模型窗口，悬停显示精确值。Host 从公开 getContextUsage 获取完整原生投影估计和实际模型窗口（含 SDK 路由模型），不再用 300 条展示消息的 JSON 长度估算；压缩后未知与缺失模型窗口如实展示。Profile 末端过滤仍可能使最终请求用量不同。
+- 已执行 npm ci、lint/typecheck、12 unit、adapter（含 SDK 用量一致性、373123 非标准模型窗口、压缩后 null）、M0/迁移、11 组 integration、完整 E2E。新增 test:interface 专项验证原生菜单、输出样式/折叠、Agent 草稿/保存/真实激活、模型容量切换、六主题尺寸及重启；最终结果和打包记录以本节后续证据为准。
+- 不使用用户凭据、不改相邻插件或全局 Pi；现有安装登记及商业 Provider/Windows 故障覆盖限制保留，本轮不执行安装/卸载。
+- 最终源码与打包程序各 6 组界面专项通过，pageErrors=[]；新版打包程序 11 组 integration 与 SDK/SQLite/PTY 探针通过。48 个 out/迁移源码分发文件与当前工作区哈希相同。0.1.7 NSIS 为 132,552,196 bytes、NotSigned，SHA-256 `87ace8c136b7cf89e5cd2634a8e11b86d193ac6873caf04a6373b0db51f80526`；见 interface.json / interface-packaged.json / interface-packaged-integration.json / interface-artifact.json / packaged-runtime.json。包内文档是构建时状态，最终结果以当前报告为准；未安装/卸载，本轮未重跑完整 SIGKILL 恢复和长期压力测试。
+
+## 0.1.6：原生会话互通、运行中指导与工作区优化（2026-10-23）
+
+- 新会话改用配置 agentDir 下的原生 Pi sessions/cwd 目录；首次列表、打开项目和主动同步读取原生 SessionManager 元数据，常规列表/草稿刷新不重复扫描。已有桌面历史在空闲且没有未完成日志时同步复制到原生目录并切换索引，源 JSONL 保留；临时文件 sync 后独占发布，内容冲突拒绝覆盖。原生会话按身份去重，删除墓碑不会被重新发现。空闲打开/刷新会重建外部已更新的 Host；发送在建立 journal 前检查指纹，不错误补偿终端新增节点。同一会话仍要求两端顺序切换，不承诺 OS 级互斥。
+- 使用官方 AgentSession.steer 在运行中发送普通文本指导，显示 SDK 待送达队列，真实后续 user/assistant 记录继续写入同一 JSONL。重复提交有前端保护和请求回执。停止按钮与指导发送并存，不引入第二套 Agent loop。
+- 按用户最终确认，仅不同规范化工作目录的 Agent 可并行，同目录继续拒绝第二任务。普通非 Git Agent 租约允许新建/输入终端，不释放 cwd 锁；Git 同步、保存、Profile 变更和恢复仍受保护。左侧显示逐会话转动动画，后台成功结束显示待验收标记；取消/失败不标为成功，查看后清除，完成/已读时间保存在索引。
+- 移除最左窄栏并重排全部布局，Agent 管理进入设置；隐藏/忽略文件选项移入设置并跨重启保存。终端配色随主题原地更新，不重建 shell；品牌改为图标 + DESKTOP。工具摘要直接显示命令/路径/URL/查询或其他参数对象，详情仍可展开。
+- 新增 session-interop 端到端专项与目录协调单元检查；更新原 E2E/desktop-updates 的设置入口。实际窗口验证发现并修正转动图标被旧 flex 规则拉伸，以及启动发现/新建对话响应交错会清空已输入草稿的问题。旧空会话恢复检查还发现新原生目录策略不再顺带创建旧 sessions 父目录，已补齐显式修复文件的父目录创建，保留原恢复授权与缺失历史阻断。
+- 已有源码证据：npm ci、lint/typecheck、12 unit、M0/迁移、adapter、11 组 integration、6 组 session-interop（含两目录并行/同目录拒绝/真实 PTY/SDK 指导/双向格式读取/外部冲突/迁移备份/重启设置与六主题尺寸）、完整 E2E、desktop-updates、四阶段 SIGKILL recovery、lifecycle。旧空会话 10 项与优化专项也已复验通过；最终源码 session-interop 再跑通过。
+- 0.1.6 最终产物为 132,548,265 bytes、NotSigned，SHA-256 `421a3a95761c7e1c3887cc1a1c9c765139f612d2cf9b50faf642033353d22012`。48 个 out/迁移 Profile 分发文件与当前工作区逐项哈希一致；打包 SDK/SQLite/PTY 探针、打包 6 组互通专项和 11 组集成全部通过，pageErrors=[]。详见 session-interop-artifact.json / session-interop-packaged.json / session-interop-packaged-integration.json 与 packaged-runtime.json。未安装/卸载，未更改 0.1.2 登记。包内文档为构建时状态，本报告与后生成的证据为最终验收结果。
+- 当前仍未验证商业 Provider、其他 Pi 版本、自定义 CLI session-dir、两端同时写同一 JSONL 或所有 Windows 文件系统故障；保留历史安装登记限制，不自动安装/卸载或修改用户全局 Pi。
+
 ## 0.1.5：Agent 兼容、缺省能力、默认模型与项目侧栏（2026-10-23）
 
 - 根因已定位：pi-subagents 0.78.0 的 SubagentFleetStatus.setContext 在 hasUI 时注册 onTerminalInput，不受 RPC widget 分支保护。旧桌面将该非交互注册抛为 TUI 错误，SDK onError 再使激活失败；随后终端 fleet widget 工厂也会触发相同问题。现按 RPC 返回空取消订阅，终端专用 widget/页眉/页脚不执行，仅保留警告；交互 custom 仍明确拒绝。扩展 notify 单独传递 notice，不再伪装成阻断错误。

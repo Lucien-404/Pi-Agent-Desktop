@@ -54,21 +54,23 @@ export class HostClient {
         const e = data.event;
         if (e.type === "snapshot") this.snapshot = e.payload as Snapshot;
         const type: DesktopEvent["type"] =
-          e.type === "snapshot"
-            ? "snapshot"
-            : e.type === "widget"
-              ? "widget"
-              : e.type === "agentStatus"
-                ? "agentStatus"
-                : e.type === "stream"
-                  ? "stream"
-                  : e.type === "ui"
-                    ? "ui"
-                    : e.type === "error"
-                      ? "error"
-                      : e.type === "notice"
-                        ? "notice"
-                        : "stream";
+          e.type === "outputMetrics"
+            ? "outputMetrics"
+            : e.type === "snapshot"
+              ? "snapshot"
+              : e.type === "widget"
+                ? "widget"
+                : e.type === "agentStatus"
+                  ? "agentStatus"
+                  : e.type === "stream"
+                    ? "stream"
+                    : e.type === "ui"
+                      ? "ui"
+                      : e.type === "error"
+                        ? "error"
+                        : e.type === "notice"
+                          ? "notice"
+                          : "stream";
         this.emit({
           protocolVersion: 1,
           type,

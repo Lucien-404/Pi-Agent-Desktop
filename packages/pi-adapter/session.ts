@@ -16,9 +16,10 @@ import {
 import { randomUUID } from "node:crypto";
 import { stripVTControlCharacters } from "node:util";
 import { ActivityTracker } from "./activity";
+import { OutputTracker } from "./output-metrics";
 import { mkdir, open } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, dirname } from "node:path";
 import {
   AppError,
   failure,
@@ -84,6 +85,7 @@ export class PiSession {
   private pi?: ExtensionAPI;
   private extensionErrors: string[] = [];
   private activity = new ActivityTracker();
+  private outputTracker = new OutputTracker();
   private extensionStatus: Record<string, string> = {};
   private widgets: Record<string, string[]> = {};
   private warnings: string[] = [];
@@ -134,7 +136,7 @@ export class PiSession {
     await mkdir(this.config.dataDir, { recursive: true });
     if (this.config.offline)
       this.offline = await offlineRuntime(this.config.agentDir);
-    const sessionDir = join(this.config.dataDir, "sessions");
+    const sessionDir = SessionManager.create(this.config.cwd).getSessionDir();
     await mkdir(sessionDir, { recursive: true });
     if (
       this.config.sessionFile &&
@@ -163,13 +165,14 @@ export class PiSession {
         "会话工作目录与项目不一致，需明确绑定后才能继续。",
       );
     this.releaseLease = await sessionLease(
-      join(this.config.dataDir, "leases"),
+      join(this.config.agentDir, "desktop-leases"),
       manager.getSessionFile()!,
     );
     // Pi defers setup-only sessions until the first chat message. Desktop Hosts
     // can be replaced before that, so create only the native header under the
     // writer lease and reopen through the public API before any setup entries.
     if (!existsSync(manager.getSessionFile()!)) {
+      await mkdir(dirname(manager.getSessionFile()!), { recursive: true });
       const file = await open(manager.getSessionFile()!, "wx");
       try {
         await file.writeFile(JSON.stringify(manager.getHeader()) + "\n");
@@ -561,6 +564,7 @@ export class PiSession {
     this.unsubscribe = session.subscribe((event) => this.onEvent(event));
   }
   private onEvent(event: AgentSessionEvent) {
+    this.outputTracker.update(event);
     if (event.type === "agent_start") this.state = "running";
     if (event.type === "message_end" || event.type === "agent_settled")
       this.revision++;
@@ -573,6 +577,8 @@ export class PiSession {
           this.streamTimer = undefined;
           if (this.partial && !this.disposed)
             this.sendEvent("stream", this.partial);
+          if (!this.disposed)
+            this.sendEvent("outputMetrics", this.outputTracker.snapshot());
         }, 25);
     }
     if (event.type === "message_end" || event.type === "agent_settled") {
@@ -629,11 +635,13 @@ export class PiSession {
         .map((m) => ({ provider: m.provider, id: m.id, name: m.name })),
       error: this.error,
       checkpoints,
-      contextEstimate: Math.ceil(JSON.stringify(messages).length / 4),
+      contextUsage: session.getContextUsage(),
       activity: this.activity.snapshot(),
       extensionStatus: { ...this.extensionStatus },
       widgets: clone<Record<string, string[]>>(this.widgets),
       warnings: [...this.warnings],
+      pendingGuidance: [...session.getSteeringMessages()],
+      outputMetrics: this.outputTracker.snapshot(),
     };
   }
   async checkExternal() {
@@ -645,6 +653,25 @@ export class PiSession {
         "Pi 会话已被外部程序改写。请关闭外部会话后重新打开；当前 Host 停止写入。",
       );
     }
+  }
+  async externalChanged() {
+    return (
+      (await fileFingerprint(this.session.sessionFile!)) !== this.fingerprint
+    );
+  }
+  async steer(text: string) {
+    if (this.state !== "running" || !this.session.isStreaming)
+      throw new AppError("SESSION_BUSY", "当前任务已结束，请重新发送消息。");
+    if (this.extensionErrors.length)
+      throw new AppError(
+        "PROFILE_INVALID",
+        "扩展出现错误，请停止后重新打开对话。",
+      );
+    if (text.trim().startsWith("/"))
+      throw new AppError("CAPABILITY_DENIED", "指导消息请使用普通文本。");
+    if (this.offline) this.offline.respond("已收到指导：" + text);
+    await this.session.steer(text);
+    this.sendEvent("snapshot", this.snapshot());
   }
   async send(text: string) {
     if (this.extensionErrors.length)

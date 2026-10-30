@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-30T12:25:31.408Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 仪表盘 bpHOrh",
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "checks": [
+    "typed system metrics report CPU and physical RAM; native GPU counter or explicit unavailable",
+    "send button becomes pause without a separate stop button; abort preserves draft and ends real SDK task",
+    "Enter still sends guidance while the single action button remains pause",
+    "live output rate updates from native stream and reconciles with final Provider usage",
+    "context dashboard displays full token count and percentage using current model window",
+    "dashboard and composer fit six theme/size combinations plus compact window"
+  ],
+  "resource": {
+    "sampledAt": 1793363131322,
+    "cpuPercent": 34.909258560710846,
+    "memory": {
+      "used": 10712829952,
+      "total": 34049220608,
+      "percent": 31.462775830713074
+    },
+    "gpu": {
+      "percent": 27,
+      "sampledAt": 1793363130153
+    }
+  },
+  "finalOutput": {
+    "tokens": 128,
+    "tokensPerSecond": 51.9793197027855,
+    "estimated": false,
+    "generating": false
+  },
+  "screenshots": [
+    "docs/evidence/screenshots/dashboard-packaged-streaming.png",
+    "docs/evidence/screenshots/dashboard-packaged-1280-800-dark.png",
+    "docs/evidence/screenshots/dashboard-packaged-1280-800-light.png",
+    "docs/evidence/screenshots/dashboard-packaged-1440-900-dark.png",
+    "docs/evidence/screenshots/dashboard-packaged-1440-900-light.png",
+    "docs/evidence/screenshots/dashboard-packaged-1920-1080-dark.png",
+    "docs/evidence/screenshots/dashboard-packaged-1920-1080-light.png",
+    "docs/evidence/screenshots/dashboard-packaged-880-600-dark.png",
+    "docs/evidence/screenshots/dashboard-packaged-880-600-light.png"
+  ],
+  "pageErrors": []
+}

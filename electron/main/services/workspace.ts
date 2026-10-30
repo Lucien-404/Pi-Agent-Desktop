@@ -8,9 +8,12 @@ import {
   writeFile,
   rename,
   copyFile,
+  open,
+  link,
+  unlink,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve, relative, isAbsolute } from "node:path";
+import { join, resolve, relative, isAbsolute, basename } from "node:path";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
@@ -18,6 +21,7 @@ import { Storage } from "./storage";
 import { LegacySessions } from "./session-repair";
 import { Coordinator, canonicalPath } from "./coordinator";
 import { HostClient } from "./host";
+import { ResourceMetrics } from "./metrics";
 import { Terminals } from "./terminals";
 import {
   FileWatchers,
@@ -59,6 +63,7 @@ const entries = (tree: RawNode[]): Entry[] =>
   tree.flatMap((n) => [n.entry, ...entries(n.children)]);
 type Catalog = { profiles: ProfileItem[]; resources: Resources };
 export class Workspace {
+  private metrics = new ResourceMetrics();
   readonly coordinator = new Coordinator();
   readonly terminals: Terminals;
   private watchers = new FileWatchers();
@@ -74,6 +79,9 @@ export class Workspace {
   private runs = new Map<string, Promise<void>>();
   private requests = new Map<string, Promise<unknown>>();
   private preparing = new Map<string, Promise<void>>();
+  private syncing = new Map<string, Promise<void>>();
+  private scanned = new Set<string>();
+  private starting = new Set<string>();
   private legacy: LegacySessions;
   constructor(
     readonly store: Storage,
@@ -176,6 +184,7 @@ export class Workspace {
     id: string,
     overrides: Record<string, unknown> = {},
   ): Promise<HostClient> {
+    await this.syncing.get(this.store.conversation(id).projectId);
     if (this.deleting.has(id))
       throw new AppError("PROJECT_BUSY", "对话正在删除");
     const existing = this.hosts.get(id);
@@ -304,6 +313,153 @@ export class Workspace {
     const host = this.hosts.get(id);
     this.hosts.delete(id);
     await host?.close();
+  }
+  private async syncSessions(projectId: string) {
+    if (this.closing) return;
+    const pending = this.syncing.get(projectId);
+    if (pending) return pending;
+    const work = (async () => {
+      const project = this.store.project(projectId);
+      if (!existsSync(project.path)) return;
+      const active = this.store
+        .conversations(projectId)
+        .map((c) => this.hosts.get(c.id))
+        .find(Boolean);
+      const host =
+        active ??
+        new HostClient(
+          "sessions",
+          projectId,
+          () => {},
+          () => {},
+        );
+      try {
+        const catalog = await host.call<{
+          directory: string;
+          sessions: {
+            path: string;
+            id: string;
+            cwd: string;
+            name?: string;
+            firstMessage: string;
+            allMessagesText: string;
+            modified: string;
+          }[];
+        }>("sessions.list", { cwd: project.path, agentDir: this.agentDir });
+        // Keep legacy originals as backups. A crash before the index commit leaves
+        // two byte-identical copies, reconciled by session identity on the next scan.
+        if (
+          !this.coordinator.busy(project.path) &&
+          !this.store.journals().some((j) => j.projectId === projectId)
+        ) {
+          const release = this.coordinator.acquire(
+            project.path,
+            "同步原生会话",
+          );
+          try {
+            for (const c of this.store.conversations(projectId)) {
+              if (
+                !c.sessionFile ||
+                !existsSync(c.sessionFile) ||
+                this.opening.has(c.id)
+              )
+                continue;
+              const legacyRoot = join(this.store.directory, "sessions");
+              const rel = relative(legacyRoot, c.sessionFile);
+              if (rel.startsWith("..") || isAbsolute(rel)) continue;
+              await this.closeHost(c.id);
+              const bytes = await readFile(c.sessionFile);
+              const target = join(catalog.directory, basename(c.sessionFile));
+              if (existsSync(target)) {
+                if (!(await readFile(target)).equals(bytes))
+                  throw new AppError(
+                    "SESSION_BUSY",
+                    "原生会话目录存在不同内容的同名文件，已保留两份历史，请先处理冲突。",
+                  );
+              } else {
+                const temporary = target + "." + randomUUID() + ".tmp";
+                const file = await open(temporary, "wx");
+                try {
+                  await file.writeFile(bytes);
+                  await file.sync();
+                } finally {
+                  await file.close();
+                }
+                try {
+                  if (!(await readFile(c.sessionFile)).equals(bytes))
+                    throw new AppError(
+                      "SESSION_BUSY",
+                      "同步期间原会话发生变化，请停止外部写入后重试。",
+                    );
+                  // Exclusive publication exposes only a fully written JSONL.
+                  await link(temporary, target);
+                } finally {
+                  await unlink(temporary);
+                }
+              }
+              if (!(await readFile(c.sessionFile)).equals(bytes))
+                throw new AppError(
+                  "SESSION_BUSY",
+                  "同步期间原会话发生变化，请停止外部写入后重试。",
+                );
+              this.store.saveConversation({
+                ...this.store.conversation(c.id),
+                sessionFile: target,
+              });
+            }
+          } finally {
+            release();
+          }
+        }
+        const known = this.store.conversations(projectId, true);
+        for (const session of catalog.sessions) {
+          if (
+            !session.cwd ||
+            !existsSync(session.cwd) ||
+            canonicalPath(session.cwd) !== canonicalPath(project.path)
+          )
+            continue;
+          const indexed = known.find(
+            (c) => c.sessionId === session.id || c.sessionFile === session.path,
+          );
+          if (indexed) {
+            if (
+              !indexed.deletedAt &&
+              indexed.sessionFile === session.path &&
+              !this.runs.has(indexed.id)
+            )
+              this.store.saveConversation({
+                ...indexed,
+                searchText: session.allMessagesText.slice(-8000),
+              });
+            continue;
+          }
+          this.store.saveConversation({
+            id: randomUUID(),
+            projectId,
+            title:
+              session.name || session.firstMessage.slice(0, 45) || "Pi 会话",
+            sessionId: session.id,
+            sessionFile: session.path,
+            sessionDurable: true,
+            archived: false,
+            draft: "",
+            profile: null,
+            updatedAt: new Date(session.modified).getTime(),
+            searchText: session.allMessagesText.slice(-8000),
+          });
+        }
+        this.scanned.add(projectId);
+      } finally {
+        if (!active) await host.close();
+      }
+    })();
+    this.syncing.set(projectId, work);
+    try {
+      await work;
+    } finally {
+      this.syncing.delete(projectId);
+    }
   }
   private async checkpoint(
     id: string,
@@ -700,6 +856,7 @@ export class Workspace {
       if (
         [
           "chat.send",
+          "chat.steer",
           "tree.fork",
           "git.restore",
           "profiles.activate",
@@ -742,6 +899,8 @@ export class Workspace {
     const id = String(p.conversationId ?? "");
     const projectId = String(p.projectId ?? "");
     switch (request.method) {
+      case "runtime.metrics":
+        return this.metrics.sample();
       case "runtime.inspect":
         return {
           pi: "1.2.0",
@@ -880,6 +1039,10 @@ export class Workspace {
         );
       }
       case "conversations.list":
+        if (!this.scanned.has(projectId)) await this.syncSessions(projectId);
+        return this.store.conversations(projectId);
+      case "conversations.sync":
+        await this.syncSessions(projectId);
         return this.store.conversations(projectId);
       case "conversations.create": {
         const project = this.store.project(projectId);
@@ -911,6 +1074,20 @@ export class Workspace {
       case "conversations.open":
       case "host.snapshot": {
         await this.prepareProject(this.store.conversation(id).projectId);
+        const current = this.hosts.get(id);
+        if (
+          current &&
+          !this.runs.has(id) &&
+          !this.opening.has(id) &&
+          (await current.call<boolean>("externalChanged"))
+        ) {
+          const c = this.store.conversation(id);
+          await this.coordinator.run(
+            this.store.project(c.projectId).path,
+            "更新原生会话",
+            () => this.closeHost(id),
+          );
+        }
         const host = await this.getHost(id);
         const snapshot = await host.refresh();
         return this.runs.has(id) && snapshot.state === "idle"
@@ -924,6 +1101,8 @@ export class Workspace {
           title: typeof p.title === "string" ? p.title : c.title,
           archived: typeof p.archived === "boolean" ? p.archived : c.archived,
           draft: typeof p.draft === "string" ? p.draft : c.draft,
+          reviewedAt:
+            typeof p.reviewedAt === "number" ? p.reviewedAt : c.reviewedAt,
           updatedAt: Date.now(),
         });
         return true;
@@ -968,117 +1147,153 @@ export class Workspace {
           updatedAt: Date.now(),
         };
         this.store.saveConversation(c);
+        this.scanned.delete(projectId);
         return c;
       }
       case "chat.send": {
-        const c = this.store.conversation(id),
-          project = this.store.project(c.projectId);
-        await this.assertWrite(c.projectId);
-        const release = this.coordinator.acquire(
-          project.path,
-          "Pi 正在执行任务",
-        );
+        if (this.starting.has(id) || this.runs.has(id))
+          throw new AppError(
+            "SESSION_BUSY",
+            "此对话已有任务，请发送指导消息。",
+          );
+        this.starting.add(id);
         try {
-          const host = await this.getHost(id),
-            source = await host.refresh();
-          this.revision(source, p.expectedRevision);
-          if (source.state !== "idle")
-            throw new AppError("SESSION_BUSY", "请等待当前任务结束");
-          const state = this.state(c.projectId);
-          if (state.enabled) {
-            this.assertClean(c.projectId);
-            const last = this.store.settings<{ conversationId?: string }>(
-              "active-files:" + c.projectId,
-            );
-            if (last.conversationId && last.conversationId !== id)
-              throw new AppError(
-                "RESTORE_CONFLICT",
-                "请在树中预览并激活本对话的最后文件检查点，再继续发送。",
+          const c = this.store.conversation(id),
+            project = this.store.project(c.projectId);
+          await this.assertWrite(c.projectId);
+          const release = this.coordinator.acquire(
+            project.path,
+            "Pi 正在执行任务",
+            !this.state(c.projectId).enabled,
+          );
+          try {
+            const host = await this.getHost(id),
+              source = await host.refresh();
+            this.revision(source, p.expectedRevision);
+            if (source.state !== "idle")
+              throw new AppError("SESSION_BUSY", "请等待当前任务结束");
+            await host.call("checkExternal");
+            const state = this.state(c.projectId);
+            if (state.enabled) {
+              this.assertClean(c.projectId);
+              const last = this.store.settings<{ conversationId?: string }>(
+                "active-files:" + c.projectId,
               );
-          }
-          const before = await this.checkpoint(id, "before", source.leafId);
-          const journal: Journal = {
-            id: randomUUID(),
-            projectId: c.projectId,
-            conversationId: id,
-            type: "run",
-            phase: "running",
-            payload: {
-              sourceLeaf: source.leafId,
-              sourceProfile: source.profile,
-              sourceFile: source.sessionFile,
-              sourceState: this.state(c.projectId),
-              beforeOid: before?.oid,
-            },
-          };
-          this.store.journal(journal);
-          const run = (async () => {
-            try {
-              await host.call("send", { text: String(p.text) }, 24 * 3600000);
-              const after = await host.refresh();
-              const users = entries(after.tree).filter(
-                (e) => e.message?.role === "user",
-              );
-              const user = users.findLast(
-                (e) => !entries(source.tree).some((old) => old.id === e.id),
-              );
-              if (before && user)
-                await this.checkpoint(id, "before", user.id, before.oid);
-              await this.checkpoint(
-                id,
-                after.messages.findLast((m) => m.role === "assistant")
-                  ?.stopReason === "aborted"
-                  ? "interrupted"
-                  : "after",
-              );
-              journal.phase = "completed";
-              this.store.saveConversation({
-                ...this.store.conversation(id),
-                draft: "",
-                updatedAt: Date.now(),
-                profile: after.profile,
-                title:
-                  c.title === "新对话" ? String(p.text).slice(0, 45) : c.title,
-                searchText: ((c.searchText || "") + " " + String(p.text)).slice(
-                  -8000,
-                ),
-              });
-              this.store.saveSettings("active-files:" + c.projectId, {
-                conversationId: id,
-              });
-            } catch (e) {
-              journal.phase = "recovery_required";
-              journal.error = String(e);
-              this.emit({
-                protocolVersion: 1,
-                type: "error",
-                conversationId: id,
-                payload: {
-                  code: "RECOVERY_REQUIRED",
-                  message: String(e),
-                  operationId: journal.id,
-                  retryable: true,
-                },
-              });
-            } finally {
-              this.store.journal(journal);
-              this.runs.delete(id);
-              release();
-              if (this.hosts.has(id))
+              if (last.conversationId && last.conversationId !== id)
+                throw new AppError(
+                  "RESTORE_CONFLICT",
+                  "请在树中预览并激活本对话的最后文件检查点，再继续发送。",
+                );
+            }
+            const before = await this.checkpoint(id, "before", source.leafId);
+            const journal: Journal = {
+              id: randomUUID(),
+              projectId: c.projectId,
+              conversationId: id,
+              type: "run",
+              phase: "running",
+              payload: {
+                sourceLeaf: source.leafId,
+                sourceProfile: source.profile,
+                sourceFile: source.sessionFile,
+                sourceState: this.state(c.projectId),
+                beforeOid: before?.oid,
+              },
+            };
+            this.store.journal(journal);
+            this.store.saveConversation({
+              ...this.store.conversation(id),
+              draft: "",
+            });
+            const run = (async () => {
+              try {
+                await host.call("send", { text: String(p.text) }, 24 * 3600000);
+                const after = await host.refresh();
+                const users = entries(after.tree).filter(
+                  (e) => e.message?.role === "user",
+                );
+                const user = users.findLast(
+                  (e) => !entries(source.tree).some((old) => old.id === e.id),
+                );
+                if (before && user)
+                  await this.checkpoint(id, "before", user.id, before.oid);
+                await this.checkpoint(
+                  id,
+                  after.messages.findLast((m) => m.role === "assistant")
+                    ?.stopReason === "aborted"
+                    ? "interrupted"
+                    : "after",
+                );
+                journal.phase = "completed";
+                this.store.saveConversation({
+                  ...this.store.conversation(id),
+                  updatedAt: Date.now(),
+                  profile: after.profile,
+                  completedAt: ["error", "aborted"].includes(
+                    after.messages.findLast((m) => m.role === "assistant")
+                      ?.stopReason ?? "",
+                  )
+                    ? undefined
+                    : Date.now(),
+                  title:
+                    c.title === "新对话"
+                      ? String(p.text).slice(0, 45)
+                      : c.title,
+                  searchText: (
+                    (c.searchText || "") +
+                    " " +
+                    String(p.text)
+                  ).slice(-8000),
+                });
+                this.store.saveSettings("active-files:" + c.projectId, {
+                  conversationId: id,
+                });
+              } catch (e) {
+                journal.phase = "recovery_required";
+                journal.error = String(e);
                 this.emit({
                   protocolVersion: 1,
-                  type: "snapshot",
+                  type: "error",
                   conversationId: id,
-                  payload: await host.refresh().catch(() => host.snapshot),
+                  payload: {
+                    code: "RECOVERY_REQUIRED",
+                    message: String(e),
+                    operationId: journal.id,
+                    retryable: true,
+                  },
                 });
-            }
-          })();
-          this.runs.set(id, run);
-          return { operationId: journal.id, accepted: true };
-        } catch (e) {
-          release();
-          throw e;
+              } finally {
+                this.store.journal(journal);
+                this.runs.delete(id);
+                release();
+                if (this.hosts.has(id))
+                  this.emit({
+                    protocolVersion: 1,
+                    type: "snapshot",
+                    conversationId: id,
+                    projectId: c.projectId,
+                    payload: await host.refresh().catch(() => host.snapshot),
+                  });
+              }
+            })();
+            this.runs.set(id, run);
+            return { operationId: journal.id, accepted: true };
+          } catch (e) {
+            release();
+            throw e;
+          }
+        } finally {
+          this.starting.delete(id);
         }
+      }
+      case "chat.steer": {
+        const c = this.store.conversation(id);
+        await this.assertWrite(c.projectId);
+        if (!this.runs.has(id))
+          throw new AppError("SESSION_BUSY", "任务已结束，请重新发送消息。");
+        const host = await this.getHost(id);
+        await host.call("steer", { text: String(p.text) });
+        return { accepted: true };
       }
       case "chat.abort": {
         const host = await this.getHost(id);
@@ -1254,7 +1469,10 @@ export class Workspace {
       case "terminals.create": {
         await this.assertWrite(projectId);
         const project = this.store.project(projectId);
-        if (this.coordinator.busy(project.path))
+        if (
+          this.coordinator.busy(project.path) &&
+          !this.coordinator.allowsTerminal(project.path)
+        )
           throw new AppError(
             "PROJECT_BUSY",
             "项目正在执行任务，请稍后创建终端",
@@ -1267,6 +1485,7 @@ export class Workspace {
           await this.assertWrite(owner);
           if (
             this.coordinator.busy(this.store.project(owner).path) &&
+            !this.coordinator.allowsTerminal(this.store.project(owner).path) &&
             p.text !== "\x03"
           )
             throw new AppError(
@@ -1494,6 +1713,8 @@ export class Workspace {
   }
   async shutdown() {
     this.closing = true;
+    this.metrics.dispose();
+    await Promise.allSettled([...this.syncing.values()]);
     await Promise.allSettled(
       [...this.hosts.values()]
         .filter((h) => h.snapshot?.state === "running")

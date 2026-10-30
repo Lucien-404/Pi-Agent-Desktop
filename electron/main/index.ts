@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell } from "electron";
+import { app, BrowserWindow, ipcMain, dialog, shell, Menu } from "electron";
 import { join } from "node:path";
 import { Storage } from "./services/storage";
 import { Workspace } from "./services/workspace";
@@ -16,6 +16,7 @@ else {
   else
     void app.whenReady().then(async () => {
       try {
+        Menu.setApplicationMenu(null);
         const store = new Storage(app.getPath("userData"));
         const settings = store.settings<{
           theme?: string;

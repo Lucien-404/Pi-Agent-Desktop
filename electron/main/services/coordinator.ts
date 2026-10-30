@@ -5,15 +5,18 @@ export const canonicalPath = (path: string) => {
   return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 };
 export class Coordinator {
-  private active = new Map<string, string>();
-  acquire(path: string, operation: string) {
+  private active = new Map<
+    string,
+    { operation: string; terminalAllowed: boolean }
+  >();
+  acquire(path: string, operation: string, terminalAllowed = false) {
     const key = canonicalPath(path);
     if (this.active.has(key))
       throw new AppError(
         "PROJECT_BUSY",
-        `同一目录已有任务：${this.active.get(key)}`,
+        `同一目录已有任务：${this.active.get(key)!.operation}`,
       );
-    this.active.set(key, operation);
+    this.active.set(key, { operation, terminalAllowed });
     let released = false;
     return () => {
       if (!released) {
@@ -23,7 +26,10 @@ export class Coordinator {
     };
   }
   busy(path: string) {
-    return this.active.get(canonicalPath(path));
+    return this.active.get(canonicalPath(path))?.operation;
+  }
+  allowsTerminal(path: string) {
+    return this.active.get(canonicalPath(path))?.terminalAllowed === true;
   }
   async run<T>(path: string, operation: string, fn: () => Promise<T>) {
     const release = this.acquire(path, operation);

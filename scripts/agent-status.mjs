@@ -207,7 +207,7 @@ try {
       await page
         .getByLabel(`展开项目 ${project.name}`, { exact: true })
         .click();
-      await page.getByRole("button", { name: "停止", exact: true }).click();
+      await page.getByRole("button", { name: "暂停生成", exact: true }).click();
       await waitStatus("待命中");
       assert.deepEqual((await waitIdle(conversation.id)).activity.tools, []);
       await app.evaluate(

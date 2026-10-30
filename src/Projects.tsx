@@ -6,7 +6,7 @@ import {
   Trash2,
   MoreHorizontal,
 } from "lucide-react";
-import { api, report } from "./state";
+import { api, report, useApp } from "./state";
 import type { Conversation, Project } from "../packages/contracts";
 
 export function NewProject({
@@ -111,6 +111,7 @@ export function ProjectList({
   onRename: (c: Conversation) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const snapshots = useApp((s) => s.snapshots);
   const [lists, setLists] = useState<Record<string, Conversation[]>>({});
   useEffect(() => {
     let stale = false;
@@ -221,6 +222,25 @@ export function ProjectList({
                     >
                       <span>{c.title}</span>
                     </button>
+                    {snapshots[c.id]?.state === "running" ||
+                    snapshots[c.id]?.state === "stopping" ? (
+                      <span
+                        className="spinner conversation-activity"
+                        role="status"
+                        aria-label="Agent 正在工作"
+                        title="Agent 正在工作"
+                      />
+                    ) : c.id !== conversation?.id &&
+                      (c.completedAt ?? 0) > (c.reviewedAt ?? 0) ? (
+                      <span
+                        className="conversation-complete"
+                        role="status"
+                        aria-label="工作已完成，等待验收"
+                        title="工作已完成，等待验收"
+                      >
+                        ✓
+                      </span>
+                    ) : null}
                     <button
                       aria-label={`重命名对话 ${c.title}`}
                       title="重命名对话"

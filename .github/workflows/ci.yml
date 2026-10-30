@@ -17,6 +17,9 @@ jobs:
       - run: node scripts/adapter.mjs
       - run: npm run build
       - run: npm run test:integration
+      - run: npm run test:session-interop
+      - run: npm run test:interface
+      - run: npm run test:dashboard
       - run: npm run test:profile-recovery
       - run: npm run test:optimization
       - run: npm run test:desktop-updates

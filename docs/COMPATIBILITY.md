@@ -4,6 +4,14 @@
 
 固定组合见 package-lock.json：Electron 42.11.18（实际 Node 24.19.0）、Pi SDK/AI/Agent Core/MCP 1.2.0、better-sqlite3 12.11.1、node-pty 1.1.0。
 
+## 0.1.7 上下文接口
+
+0.1.7 使用 Pi 1.2.0 公开 AgentSession.getContextUsage() 的 tokens/contextWindow/percent；SDK 根据 routedModel 或当前模型选择限制。它是原生分支投影用量估计，不等同于 Profile 最终过滤后的精确 Provider payload。压缩后没有新 usage 时保留 tokens=null/percent=null，不伪造零占用；模型未提供合法窗口时不预设容量。离线 faux-2 使用非标准 373123-token 窗口验证动态读取；真实商业模型的计费/用量仍未验收。
+
+## 0.1.6 会话互通接口
+
+原生目录通过公开 SessionManager.create(cwd).getSessionDir() 获取；getDefaultSessionDir 未从 Pi 包根导出，未使用未公开深层导入。使用 SessionManager.list 发现会话、AgentSession.steer 发送运行中指导，getSteeringMessages 投影待送达消息。与当前锁定 Pi 1.2.0 的原生 JSONL/目录格式兼容；其他 Pi 版本及自定义 CLI session-dir 尚未验收。相同 agentDir/cwd 的桌面会话可在 CLI 的 --resume 列表中读取；两端同时写同一 JSONL 不受支持。
+
 ## 已实测
 
 - docs/evidence/m0-sdk.json 和 evidence-m0.log：真实 Pi Agent loop、工具调用和结果、流式事件、失败和重试、取消及 agent_settled；原生 JSONL 持久化；Runtime new/switch/fork；每次替换重新订阅。

@@ -26,9 +26,22 @@ try {
   assert.equal(session.snapshot().profile, "A");
   assert.deepEqual(session.snapshot().tools, ["read"]);
   const selectedModel = session.snapshot().model;
+  assert.deepEqual(
+    session.snapshot().contextUsage,
+    session.session.getContextUsage(),
+  );
+  const alternate = await session.options({
+    provider: "desktop-offline",
+    id: "faux-2",
+  });
+  assert.equal(alternate.contextUsage.contextWindow, 373123);
   await session.options(selectedModel, "off");
   assert.deepEqual(session.snapshot().model, selectedModel);
   await session.send("A_SECRET");
+  assert.deepEqual(
+    session.snapshot().contextUsage,
+    session.session.getContextUsage(),
+  );
   const file = session.snapshot().sessionFile;
   await session.dispose();
   session = await PiSession.open(
@@ -52,6 +65,8 @@ try {
   assert(!request.includes("B_SECRET"));
   assert(request.includes("IDENTITY_A"));
   await session.compact();
+  assert.equal(session.snapshot().contextUsage.tokens, null);
+  assert.equal(session.snapshot().contextUsage.percent, null);
   await session.send("AFTER_COMPACT");
   assert(
     !JSON.stringify(session.getOfflineRequests().at(-1)).includes("B_SECRET"),

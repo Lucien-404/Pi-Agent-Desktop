@@ -5,9 +5,13 @@ import type { ProfileItem, Resources, Project } from "../packages/contracts";
 export function AgentPanel({
   project,
   onActivate,
+  canActivate,
+  onProfilesChanged,
 }: {
   project: Project;
   onActivate: (name: string | null) => Promise<void>;
+  canActivate: boolean;
+  onProfilesChanged: (profiles: ProfileItem[]) => void;
 }) {
   const operations = useOperations((s) => s.items);
   const busy = Object.keys(operations).some((key) =>
@@ -27,6 +31,7 @@ export function AgentPanel({
       resources: Resources;
     }>("profiles.list", { projectId: project.id });
     setProfiles(catalog.profiles);
+    onProfilesChanged(catalog.profiles);
     setResources(catalog.resources);
   };
   useEffect(() => {
@@ -75,6 +80,7 @@ export function AgentPanel({
         scope: selected.source === "user" ? "user" : "project",
       });
       setProfiles(result.profiles);
+      onProfilesChanged(result.profiles);
       setResources(result.resources);
       const name = String(doc?.get("name") || selected.name);
       const saved = result.profiles.find((p) => p.name === name);
@@ -92,7 +98,10 @@ export function AgentPanel({
     <div className="agent-panel">
       <aside>
         <button onClick={newProfile}>＋ 新建 Agent</button>
-        <button disabled={busy} onClick={() => void onActivate(null)}>
+        <button
+          disabled={busy || !canActivate}
+          onClick={() => void onActivate(null)}
+        >
           使用默认 Pi
         </button>
         {loading && (
@@ -127,7 +136,10 @@ export function AgentPanel({
               <button
                 className="primary"
                 disabled={
-                  busy || !!selected.errors.length || text !== selected.content
+                  busy ||
+                  !canActivate ||
+                  !!selected.errors.length ||
+                  text !== selected.content
                 }
                 onClick={() => void onActivate(selected.name)}
               >
@@ -290,12 +302,27 @@ export function SettingsPanel({
   theme,
   onTheme,
   onDeleteProject,
+  onActivate,
+  canActivate,
+  onProfilesChanged,
+  onSyncSessions,
 }: {
   project?: Project;
   theme: string;
   onTheme: (theme: string) => void;
   onDeleteProject: (project: Project) => Promise<void>;
+  onActivate: (name: string | null) => Promise<void>;
+  canActivate: boolean;
+  onProfilesChanged: (profiles: ProfileItem[]) => void;
+  onSyncSessions: () => Promise<void>;
 }) {
+  const visibility = useApp((s) => s.fileVisibility);
+  const outputDisplay = useApp((s) => s.outputDisplay);
+  const [section, setSection] = useState("general");
+  const [agentsOpened, setAgentsOpened] = useState(false);
+  const [appearance, setAppearance] = useState(theme);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
   const [runtime, setRuntime] = useState<Record<string, unknown>>();
   const [trusted, setTrusted] = useState(project?.trusted ?? false);
   const [projectName, setProjectName] = useState(project?.name || ""),
@@ -307,133 +334,270 @@ export function SettingsPanel({
       .catch(report);
   }, []);
   return (
-    <div className="settings-panel">
-      <label>
-        主题
-        <select value={theme} onChange={(e) => onTheme(e.target.value)}>
-          <option value="dark">深色</option>
-          <option value="light">浅色</option>
-        </select>
-      </label>
-      {project && (
-        <fieldset>
-          <legend>项目执行权限</legend>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={trusted}
-              onChange={(e) => {
-                const nextTrusted = e.target.checked;
-                setTrusted(nextTrusted);
-                void api
-                  .invoke("projects.update", {
-                    projectId: project.id,
-                    trusted: nextTrusted,
-                  })
-                  .then(() => {
-                    const state = useApp.getState();
-                    const updated = { ...project, trusted: nextTrusted };
-                    state.set({
-                      projects: state.projects.map((p) =>
-                        p.id === project.id ? updated : p,
-                      ),
-                      ...(state.project?.id === project.id
-                        ? { project: updated }
-                        : {}),
-                    });
-                  })
-                  .catch((error) => {
-                    setTrusted(!nextTrusted);
-                    report(error);
-                  });
-              }}
-            />
-            信任 {project.name} 的项目上下文与显式选中的扩展 / MCP
-          </label>
-          <p className="muted">
-            打开目录只允许浏览。信任后仍按 Agent
-            白名单加载；扩展不是操作系统沙箱。重新打开对话后生效。
-          </p>
-        </fieldset>
-      )}
-      {project && (
-        <fieldset>
-          <legend>项目管理</legend>
-          <label>
-            显示名称
-            <input
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-            />
-          </label>
-          <div className="panel-actions">
-            <button
-              onClick={() =>
-                void api
-                  .invoke("projects.update", {
-                    projectId: project.id,
-                    name: projectName,
-                  })
-                  .then(() => window.location.reload())
-                  .catch(report)
-              }
-            >
-              保存名称
-            </button>
-            <button
-              onClick={() =>
-                void api
-                  .invoke("projects.relocate", { projectId: project.id })
-                  .then((changed) => {
-                    if (changed) window.location.reload();
-                  })
-                  .catch(report)
-              }
-            >
-              重新定位目录
-            </button>
-            <button className="danger" onClick={() => setRemoving(true)}>
-              删除项目
-            </button>
-          </div>
-          <p className="muted">
-            {project.path}。重新定位不改写全部历史
-            cwd；每个旧对话需明确绑定新目录，项目信任和 Git 同步会关闭。
-          </p>
-          {removing && (
-            <div>
-              <p>
-                从应用列表删除项目及其全部对话。磁盘上的项目文件、原生会话和 Git
-                历史保留；重新添加目录不会自动恢复已删除对话。请先保存编辑并关闭项目终端。
-              </p>
-              <button onClick={() => setRemoving(false)}>取消</button>
-              <button
-                className="danger"
-                onClick={() => void onDeleteProject(project).catch(report)}
+    <div className="settings-shell">
+      <nav className="settings-nav" aria-label="设置栏目">
+        <button
+          aria-current={section === "general" ? "page" : undefined}
+          onClick={() => setSection("general")}
+        >
+          一般设置
+        </button>
+        <button
+          aria-current={section === "agents" ? "page" : undefined}
+          onClick={() => {
+            setAgentsOpened(true);
+            setSection("agents");
+          }}
+        >
+          Agent 管理
+        </button>
+        <small>{project?.name || "未选择项目"}</small>
+      </nav>
+      <div className="settings-content">
+        <section
+          className="settings-panel"
+          aria-label="一般设置"
+          hidden={section !== "general"}
+        >
+          <h2>一般设置</h2>
+          <p className="muted">调整工作区外观、文件显示与 Agent 输出方式。</p>
+          <fieldset>
+            <legend>外观</legend>
+            <label>
+              主题
+              <select
+                aria-label="主题"
+                value={appearance}
+                onChange={(e) => {
+                  setAppearance(e.target.value);
+                  onTheme(e.target.value);
+                }}
               >
-                确认删除项目
-              </button>
-            </div>
+                <option value="dark">深色</option>
+                <option value="light">浅色</option>
+              </select>
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>文件目录</legend>
+            {(["hidden", "ignored"] as const).map((key) => (
+              <label className="check" key={key}>
+                <input
+                  type="checkbox"
+                  checked={visibility[key]}
+                  onChange={(e) => {
+                    const next = { ...visibility, [key]: e.target.checked };
+                    useApp.getState().set({ fileVisibility: next });
+                    void api
+                      .invoke("settings.save", {
+                        settings: { fileVisibility: next },
+                      })
+                      .catch(report);
+                  }}
+                />
+                {key === "hidden" ? "显示隐藏文件" : "显示忽略文件"}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset>
+            <legend>Agent 输出</legend>
+            {(["collapseThinking", "collapseTools"] as const).map((key) => (
+              <label className="check" key={key}>
+                <input
+                  type="checkbox"
+                  checked={outputDisplay[key]}
+                  onChange={(e) => {
+                    const next = { ...outputDisplay, [key]: e.target.checked };
+                    useApp.getState().set({ outputDisplay: next });
+                    void api
+                      .invoke("settings.save", {
+                        settings: { outputDisplay: next },
+                      })
+                      .catch(report);
+                  }}
+                />
+                {key === "collapseThinking"
+                  ? "默认折叠思考内容"
+                  : "默认折叠工具调用与结果"}
+              </label>
+            ))}
+            <p className="muted">
+              随时点击消息中的标题展开或收起；这些选项会跨重启保存。
+            </p>
+          </fieldset>
+          <fieldset>
+            <legend>会话</legend>
+            <button
+              disabled={!project || syncing}
+              onClick={() => {
+                setSyncing(true);
+                setSyncMessage("");
+                void onSyncSessions()
+                  .then(() => setSyncMessage("已同步 Pi 会话"))
+                  .catch(report)
+                  .finally(() => setSyncing(false));
+              }}
+            >
+              {syncing ? "同步中…" : "同步 Pi 会话"}
+            </button>
+            <p className="muted">
+              与原生 Pi 共用本地会话目录，可在终端通过 pi --resume
+              继续。请先停止另一端对同一会话的写入，再切换使用。
+            </p>
+            <p className="muted">
+              不同工作目录的对话可以同时运行，同一目录保持互斥。Git
+              同步关闭时可在 Agent 工作中使用终端；请避免同时修改同一文件。
+            </p>
+            {syncMessage && <p role="status">{syncMessage}</p>}
+          </fieldset>
+          {project && (
+            <fieldset>
+              <legend>项目执行权限</legend>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={trusted}
+                  onChange={(e) => {
+                    const nextTrusted = e.target.checked;
+                    setTrusted(nextTrusted);
+                    void api
+                      .invoke("projects.update", {
+                        projectId: project.id,
+                        trusted: nextTrusted,
+                      })
+                      .then(() => {
+                        const state = useApp.getState();
+                        const updated = { ...project, trusted: nextTrusted };
+                        state.set({
+                          projects: state.projects.map((p) =>
+                            p.id === project.id ? updated : p,
+                          ),
+                          ...(state.project?.id === project.id
+                            ? { project: updated }
+                            : {}),
+                        });
+                      })
+                      .catch((error) => {
+                        setTrusted(!nextTrusted);
+                        report(error);
+                      });
+                  }}
+                />
+                信任 {project.name} 的项目上下文与显式选中的扩展 / MCP
+              </label>
+              <p className="muted">
+                打开目录只允许浏览。信任后仍按 Agent
+                白名单加载；扩展不是操作系统沙箱。重新打开对话后生效。
+              </p>
+            </fieldset>
           )}
-        </fieldset>
-      )}
-      <h3>运行时检测</h3>
-      <dl>
-        {Object.entries(runtime ?? {}).map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{String(v)}</dd>
-          </div>
-        ))}
-      </dl>
-      <p>
-        模型与认证沿用 Pi 的 agentDir。请使用 Pi
-        原有认证流程配置后重新打开对话；应用不把密钥复制到前端或数据库。
-      </p>
-      <p className="muted">
-        首版仅启用应用自带的 Pi 1.2.0。自定义 TUI 组件不支持。终端重启后创建新
-        shell；Git 检查点不覆盖 ignored 文件。
-      </p>
+          {project && (
+            <fieldset>
+              <legend>项目管理</legend>
+              <label>
+                显示名称
+                <input
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                />
+              </label>
+              <div className="panel-actions">
+                <button
+                  onClick={() =>
+                    void api
+                      .invoke("projects.update", {
+                        projectId: project.id,
+                        name: projectName,
+                      })
+                      .then(() => window.location.reload())
+                      .catch(report)
+                  }
+                >
+                  保存名称
+                </button>
+                <button
+                  onClick={() =>
+                    void api
+                      .invoke("projects.relocate", { projectId: project.id })
+                      .then((changed) => {
+                        if (changed) window.location.reload();
+                      })
+                      .catch(report)
+                  }
+                >
+                  重新定位目录
+                </button>
+                <button className="danger" onClick={() => setRemoving(true)}>
+                  删除项目
+                </button>
+              </div>
+              <p className="muted">
+                {project.path}。重新定位不改写全部历史
+                cwd；每个旧对话需明确绑定新目录，项目信任和 Git 同步会关闭。
+              </p>
+              {removing && (
+                <div>
+                  <p>
+                    从应用列表删除项目及其全部对话。磁盘上的项目文件、原生会话和
+                    Git
+                    历史保留；重新添加目录不会自动恢复已删除对话。请先保存编辑并关闭项目终端。
+                  </p>
+                  <button onClick={() => setRemoving(false)}>取消</button>
+                  <button
+                    className="danger"
+                    onClick={() => void onDeleteProject(project).catch(report)}
+                  >
+                    确认删除项目
+                  </button>
+                </div>
+              )}
+            </fieldset>
+          )}
+          <h3>运行时检测</h3>
+          <dl>
+            {Object.entries(runtime ?? {}).map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{String(v)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>
+            模型与认证沿用 Pi 的 agentDir。请使用 Pi
+            原有认证流程配置后重新打开对话；应用不把密钥复制到前端或数据库。
+          </p>
+          <p className="muted">
+            首版仅启用应用自带的 Pi 1.2.0。自定义 TUI
+            组件不支持。终端重启后创建新 shell；Git 检查点不覆盖 ignored 文件。
+          </p>
+        </section>
+        <section aria-label="Agent 管理" hidden={section !== "agents"}>
+          <h2>Agent 管理</h2>
+          <p className="muted">
+            编辑自定义 Agent，保存并校验后可单独激活。当前项目：
+            {project?.name || "未选择"}
+          </p>
+          {project ? (
+            agentsOpened && (
+              <>
+                {!canActivate && (
+                  <p className="muted">
+                    可在这里保存配置；打开一个空闲对话后即可激活 Agent。
+                  </p>
+                )}
+                <AgentPanel
+                  project={project}
+                  onActivate={onActivate}
+                  canActivate={canActivate}
+                  onProfilesChanged={onProfilesChanged}
+                />
+              </>
+            )
+          ) : (
+            <p className="empty">请先选择一个项目，再管理 Agent 配置。</p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,37 @@
 # 首版验证报告
 
+## 0.1.9 折叠仪表盘（2026-10-30）
+
+本轮仅调整 Renderer 仪表盘展示与资源轮询生命周期。`test:dashboard` 增加默认收起高度不超过 32px、仅进度/百分比、键盘 Enter/空格与点击切换、展开完整内容、两种状态百分比一致，以及四种窗口尺寸×两种主题的展开/收起布局。新增证据使用 dashboard-collapsible*，保留 0.1.8 的旧报告/截图。已通过 lint/typecheck、源码 build、7 组 dashboard 和 6 组 interface 专项，均 pageErrors=[]；后者使用 PI_DESKTOP_EVIDENCE_PREFIX=interface-collapsible 写新报告，并验证设置、Agent、上下文和重启。首次 UI 脚本因“模型”模糊定位同时匹配进度条而失败，已改为精确定位后重跑通过。打包结果待执行后登记；本轮未更改 SDK/权限/恢复边界，不重复无关全量测试。
+
+最终打包 exe 的 7 组 dashboard 专项与 SDK/SQLite/实际 PowerShell PTY 探针通过，pageErrors=[]，包含展开/收起两种状态的 18 张截图。48 个分发代码/资源与当前构建哈希一致。NSIS 0.1.9 为 132,558,754 bytes、NotSigned，SHA-256 `a5d480688f9fe58c5422bd6bf0b3e12e596955d1a4f02d523e676387fdcc4d92`；新报告为 dashboard-collapsible-packaged.json / dashboard-collapsible-packaged-runtime.json / dashboard-collapsible-distribution.json / dashboard-collapsible-artifact.json，校验清单已追加。没有安装/卸载，也未重跑无关 SDK/权限/恢复/压力全量检查；保留历史覆盖限制。包内文档为构建时状态，当前报告为最终记录。
+
+## 0.1.8 运行仪表盘验收（2026-10-30）
+
+新增 `npm run test:dashboard` 在独立临时 HOME、agentDir、userData 和项目中启动真实 Electron/离线 SDK；专用 `PI_DESKTOP_OFFLINE_TOKEN_RATE=60` 仅为 faux Provider 设置分片速率。检查 typed 资源 API/非法参数/Renderer 隔离、空草稿下暂停仍可用、无独立停止按钮、真实取消与草稿保留、原生分片估算和成功结束后 Provider 输出 tokens 一致、373123-token 模型完整数值/百分比、六种主题尺寸及 880×600 紧凑窗口无溢出。报告为 evidence/dashboard.json，打包执行为 dashboard-packaged.json。
+
+已通过 npm ci、lint/typecheck、14 unit、源码 build、M0/迁移、adapter 和 11 组桌面 integration，以及上述源码六组专项（含工作中 Enter 指导）。GPU 首轮并发运行发生冷启动超时，增加异步等待上限并缩短失败退避后，源码复验已读取真实 GPU 占用，pageErrors=[]。不可用 GPU 不冒充 0；上下文仍为 SDK 原生估计，流式 token/s 的 ≈ 表示按字符估算，成功结束后才用 Provider 输出计量校正。未测试商业 Provider、完整 Windows GPU 驱动矩阵、真实安装/卸载或长期压力，本轮不沿用历史安装成功结论。
+
+最终直接运行 `release/win-unpacked/Pi Agent Desktop.exe`，六组 dashboard 专项全部通过，pageErrors=[]；打包 SDK/SQLite/实际 PowerShell PTY 探针通过。`dashboard-distribution.json` 核对 48 个分发代码/资源与当前 out/迁移源码哈希一致。0.1.8 NSIS 为 132,557,053 bytes、NotSigned，SHA-256 `473e5518716fdf9cc884bb0a208d687f8a7e1f5e01de74fec0acf0b6b8642001`；校验清单追加到 release/SHA256SUMS.txt。报告为 dashboard-packaged.json / dashboard-packaged-runtime.json / dashboard-artifact.json。包内文档保留构建时状态，当前报告为最终验收记录。没有安装/卸载，不修改旧版登记；未重跑完整 SIGKILL 恢复或长期压力。接手时已修改的旧 evidence 在测试后原样恢复，新结果使用 dashboard-* 命名。
+
+## 0.1.7 界面与上下文验收（2026-10-24）
+
+`npm run test:interface` 使用临时 HOME、agentDir、userData 和项目，离线真实 SDK 与实际 Electron 窗口，报告写入 `evidence/interface.json`（打包程序为 `interface-packaged.json`）。覆盖原生菜单/Alt、无项目设置入口、思考及真实 read 调用/结果无卡片、独立折叠即时应用/手动展开、Agent 草稿跨栏目保留/保存/激活及聊天区同步、373123-token 非标准模型窗口与进度数值一致、非法偏好拒绝、六种尺寸主题的聊天/设置布局，以及重启后偏好与恢复模型的窗口一致。
+
+已执行 npm ci、lint/typecheck、12 unit、M0（迁移与 SDK/MCP/租约）、adapter、11 组 integration 和完整 E2E。Adapter 另外与 SDK getContextUsage 直接对比，并验证压缩后的未知用量不会冒充 0。上下文展示是 Pi 原生估计；Profile 最终请求过滤、真实商业 Provider 计量未进行商业认证测试。新包只生成并直接运行验证，不自动安装/卸载，不沿用旧安装结论；最终包大小/SHA 与专项结果在后续证据中登记。
+
+最终结果：源码与打包程序的 6 组 interface 专项全部通过，均 pageErrors=[]，包含六组聊天截图、六组设置截图及 Agent 保存界面。打包程序 11 组 integration 与 SQLite/PTY/独立 SDK Host 探针通过。`interface-artifact.json` 确认 48 个分发代码/资源文件与当前工作区逐项哈希一致。NSIS 0.1.7 为 132,552,196 bytes，NotSigned，SHA-256 `87ace8c136b7cf89e5cd2634a8e11b86d193ac6873caf04a6373b0db51f80526`，校验清单位于 release/SHA256SUMS.txt。包内文档为构建时状态，当前报告与新证据为最终结果。未安装/卸载；本轮未重跑完整 SIGKILL 故障恢复或长期压力场景，不借用历史证据宣称这些检查已重新执行。
+
+## 0.1.6 新增验收（2026-10-23）
+
+新增 `npm run test:session-interop` 使用临时 HOME/agentDir/userData/项目、离线 Provider、真实 Pi SessionManager/AgentSession 和 PowerShell。`session-interop.json` 记录六组检查、实际 exe、临时根和截图：原生格式只读发现与桌面追加、外部新增重新打开及发送前拒绝、不同目录并行与同目录互斥、工作中指导和终端写文件、工具目标/设置迁移与重启、六种尺寸主题，以及旧 JSONL 同步原文件不变/删除去重。原生端由同版本公开 SessionManager 读写，未使用真实商业认证或人工驱动全局 CLI 的交互选择器。
+
+12 unit、M0/迁移、adapter、11 组 integration、完整 E2E、desktop-updates、四阶段真实 SIGKILL recovery、Host/PTY lifecycle 已执行通过。完整 UI 初次暴露了启动迟到响应清空草稿的问题，修复后实际窗口发送、Monaco、PTY、树、设置内 Agent 表单和六尺寸/重启通过。旧空会话专项首次因旧 sessions 父目录未创建失败，补齐父目录后 10 项全部通过；优化专项和最终源码互通专项也通过，不沿用历史安装结论。
+
+最终交付：0.1.6，132,548,265 bytes，NotSigned，SHA-256 `421a3a95761c7e1c3887cc1a1c9c765139f612d2cf9b50faf642033353d22012`。`session-interop-packaged.json` 的 6 组专项与 `session-interop-packaged-integration.json` 的 11 组集成均直接运行 release/win-unpacked/Pi Agent Desktop.exe，通过并保留实际路径/临时根。48 个 out/迁移 Profile 文件逐项哈希匹配，SDK/SQLite/PTY 打包探针通过；见 session-interop-artifact.json / packaged-runtime.json。文件显示检查在独立临时 Git 仓库中验证隐藏与 ignored 过滤，并确认重启后可见；初次打包专项因 Git 状态后缀改变按钮可访问名导致定位失败，改为稳定的路径属性后保留原断言重跑通过。没有执行本版安装/卸载，不修改或覆盖历史 installer.json 的结论；包内文档为构建时状态，最终结果以此报告与最新证据为准。
+
+边界：只有不同真实 cwd 的 Agent 并行。同目录写任务继续互斥；Git 同步开启及版本变更期间仍拒绝终端输入。普通非 Git Agent 与终端共享文件，用户需避免编辑同一文件。原生 CLI 不遵守桌面租约，同一 JSONL 两端只能顺序使用；指纹是检测，无法阻止外部并发写入。首轮目录发现和主动同步会扫描会话，尚未测量超大原生会话目录的性能分位数。安装/卸载、商业模型和全部 Windows 故障限制继续保留。
+
 ## 0.1.5：Agent 兼容、缺省能力、默认模型与项目侧栏（2026-10-23）
 
 - 根因已定位：pi-subagents 0.78.0 的 SubagentFleetStatus.setContext 在 hasUI 时注册 onTerminalInput，不受 RPC widget 分支保护。旧桌面将该非交互注册抛为 TUI 错误，SDK onError 再使激活失败；随后终端 fleet widget 工厂也会触发相同问题。现按 RPC 返回空取消订阅，终端专用 widget/页眉/页脚不执行，仅保留警告；交互 custom 仍明确拒绝。扩展 notify 单独传递 notice，不再伪装成阻断错误。

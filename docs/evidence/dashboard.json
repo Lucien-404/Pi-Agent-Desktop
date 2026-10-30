@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-30T12:18:33.318Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 仪表盘 2sjdRF",
+  "executable": "source build",
+  "checks": [
+    "typed system metrics report CPU and physical RAM; native GPU counter or explicit unavailable",
+    "send button becomes pause without a separate stop button; abort preserves draft and ends real SDK task",
+    "Enter still sends guidance while the single action button remains pause",
+    "live output rate updates from native stream and reconciles with final Provider usage",
+    "context dashboard displays full token count and percentage using current model window",
+    "dashboard and composer fit six theme/size combinations plus compact window"
+  ],
+  "resource": {
+    "sampledAt": 1793362713260,
+    "cpuPercent": 66.67311162670792,
+    "memory": {
+      "used": 32217534464,
+      "total": 34049220608,
+      "percent": 94.6204755606957
+    },
+    "gpu": {
+      "percent": 100,
+      "sampledAt": 1793362710988
+    }
+  },
+  "finalOutput": {
+    "tokens": 128,
+    "tokensPerSecond": 53.232665926011755,
+    "estimated": false,
+    "generating": false
+  },
+  "screenshots": [
+    "docs/evidence/screenshots/dashboard-streaming.png",
+    "docs/evidence/screenshots/dashboard-1280-800-dark.png",
+    "docs/evidence/screenshots/dashboard-1280-800-light.png",
+    "docs/evidence/screenshots/dashboard-1440-900-dark.png",
+    "docs/evidence/screenshots/dashboard-1440-900-light.png",
+    "docs/evidence/screenshots/dashboard-1920-1080-dark.png",
+    "docs/evidence/screenshots/dashboard-1920-1080-light.png",
+    "docs/evidence/screenshots/dashboard-880-600-dark.png",
+    "docs/evidence/screenshots/dashboard-880-600-light.png"
+  ],
+  "pageErrors": []
+}
