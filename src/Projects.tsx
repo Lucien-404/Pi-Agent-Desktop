@@ -196,69 +196,76 @@ export function ProjectList({
                 </button>
               </div>
             </div>
-            {isOpen && (
-              <div className="project-conversations">
-                {!items.length && (
-                  <p className="muted project-empty">
-                    {query
-                      ? "无匹配对话"
-                      : archived
-                        ? "暂无归档对话"
-                        : "暂无对话"}
-                  </p>
-                )}
-                {items.map((c) => (
-                  <div
-                    className={
-                      "conversation-row" +
-                      (c.id === conversation?.id ? " active" : "")
-                    }
-                    key={c.id}
-                  >
-                    <button
-                      className="conversation-open"
-                      title={c.title}
-                      onClick={() => void onOpen(p, c).catch(report)}
+            <div
+              className="project-reveal"
+              data-open={isOpen}
+              inert={!isOpen}
+              aria-hidden={!isOpen}
+            >
+              <div className="project-reveal-inner">
+                <div className="project-conversations">
+                  {!items.length && (
+                    <p className="muted project-empty">
+                      {query
+                        ? "无匹配对话"
+                        : archived
+                          ? "暂无归档对话"
+                          : "暂无对话"}
+                    </p>
+                  )}
+                  {items.map((c) => (
+                    <div
+                      className={
+                        "conversation-row" +
+                        (c.id === conversation?.id ? " active" : "")
+                      }
+                      key={c.id}
                     >
-                      <span>{c.title}</span>
-                    </button>
-                    {snapshots[c.id]?.state === "running" ||
-                    snapshots[c.id]?.state === "stopping" ? (
-                      <span
-                        className="spinner conversation-activity"
-                        role="status"
-                        aria-label="Agent 正在工作"
-                        title="Agent 正在工作"
-                      />
-                    ) : c.id !== conversation?.id &&
-                      (c.completedAt ?? 0) > (c.reviewedAt ?? 0) ? (
-                      <span
-                        className="conversation-complete"
-                        role="status"
-                        aria-label="工作已完成，等待验收"
-                        title="工作已完成，等待验收"
+                      <button
+                        className="conversation-open"
+                        title={c.title}
+                        onClick={() => void onOpen(p, c).catch(report)}
                       >
-                        ✓
-                      </span>
-                    ) : null}
-                    <button
-                      aria-label={`重命名对话 ${c.title}`}
-                      title="重命名对话"
-                      onClick={() => onRename(c)}
-                    >
-                      <MoreHorizontal size={13} />
-                    </button>
-                    <button
-                      aria-label={`删除对话 ${c.title}`}
-                      title="删除对话"
-                      onClick={() => onConversationDelete(c)}
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                ))}
+                        <span>{c.title}</span>
+                      </button>
+                      {snapshots[c.id]?.state === "running" ||
+                      snapshots[c.id]?.state === "stopping" ? (
+                        <span
+                          className="spinner conversation-activity"
+                          role="status"
+                          aria-label="Agent 正在工作"
+                          title="Agent 正在工作"
+                        />
+                      ) : c.id !== conversation?.id &&
+                        (c.completedAt ?? 0) > (c.reviewedAt ?? 0) ? (
+                        <span
+                          className="conversation-complete"
+                          role="status"
+                          aria-label="工作已完成，等待验收"
+                          title="工作已完成，等待验收"
+                        >
+                          ✓
+                        </span>
+                      ) : null}
+                      <button
+                        aria-label={`重命名对话 ${c.title}`}
+                        title="重命名对话"
+                        onClick={() => onRename(c)}
+                      >
+                        <MoreHorizontal size={13} />
+                      </button>
+                      <button
+                        aria-label={`删除对话 ${c.title}`}
+                        title="删除对话"
+                        onClick={() => onConversationDelete(c)}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
-            )}
+            </div>
           </section>
         );
       })}

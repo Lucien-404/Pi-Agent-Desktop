@@ -36,7 +36,7 @@ assert(
 );
 await mkdir("docs/evidence", { recursive: true });
 await writeFile(
-  "docs/evidence/packaged-runtime.json",
+  process.env.PI_DESKTOP_REPORT ?? "docs/evidence/packaged-runtime.json",
   JSON.stringify({ exe, root, ...report }, null, 2),
 );
 console.log(

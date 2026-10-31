@@ -41,8 +41,10 @@ const check = async (name, fn) => {
   console.log("PASS", name);
 };
 const suffix = process.env.PI_DESKTOP_EXE ? "-packaged" : "";
+const evidencePrefix =
+  process.env.PI_DESKTOP_EVIDENCE_PREFIX ?? "dashboard-collapsible";
 const shot = async (name) => {
-  const path = `docs/evidence/screenshots/dashboard-collapsible${suffix}-${name}.png`;
+  const path = `docs/evidence/screenshots/${evidencePrefix}${suffix}-${name}.png`;
   await page.screenshot({ path });
   screenshots.push(path);
 };
@@ -98,12 +100,17 @@ try {
       assert.equal(await toggle.getAttribute("aria-expanded"), "false");
       assert.equal(
         await dashboard
-          .locator(".context-caption, .context-numbers, .dashboard-resources")
+          .locator(
+            ".context-caption:visible, .context-numbers:visible, .dashboard-resources:visible",
+          )
           .count(),
         0,
       );
-      assert.equal(await dashboard.locator("progress").count(), 1);
-      assert.equal(await dashboard.locator(".context-percent").count(), 1);
+      assert.equal(await dashboard.locator("progress:visible").count(), 1);
+      assert.equal(
+        await dashboard.locator(".context-percent:visible").count(),
+        1,
+      );
       assert((await dashboard.boundingBox()).height <= 32);
       await shot("default-collapsed");
       await toggle.focus();
@@ -112,7 +119,13 @@ try {
       assert.equal(await dashboard.locator(".dashboard-metric").count(), 4);
       await page.keyboard.press("Space");
       await page.getByLabel("展开运行仪表盘", { exact: true }).waitFor();
-      assert.equal(await dashboard.locator(".dashboard-metric").count(), 0);
+      await dashboard
+        .locator(".dashboard-resources")
+        .waitFor({ state: "hidden" });
+      assert.equal(
+        await dashboard.locator(".dashboard-metric:visible").count(),
+        0,
+      );
       await page.getByLabel("展开运行仪表盘", { exact: true }).click();
     },
   );
@@ -228,12 +241,13 @@ try {
         .locator(".dashboard .context-percent")
         .textContent();
       await page.getByLabel("收起运行仪表盘", { exact: true }).click();
+      await page.locator(".dashboard-details").waitFor({ state: "hidden" });
       assert.equal(
-        await page.locator(".dashboard .context-percent").textContent(),
+        await page.locator(".dashboard .context-percent:visible").textContent(),
         fullPercent,
       );
       assert.equal(
-        (await page.locator(".dashboard").textContent()).trim(),
+        (await page.locator(".dashboard").innerText()).trim(),
         fullPercent,
       );
       await page.getByLabel("展开运行仪表盘", { exact: true }).click();
@@ -260,7 +274,7 @@ try {
             )) !== theme
           )
             await page.getByTitle("切换主题", { exact: true }).click();
-          await page.waitForTimeout(180);
+          await page.waitForTimeout(280);
           const layout = await page.evaluate(() => {
             const dashboard = document.querySelector(".dashboard"),
               composer = document.querySelector(".composer");
@@ -280,6 +294,7 @@ try {
           });
           await shot(`${width}-${height}-${theme}`);
           await page.getByLabel("收起运行仪表盘", { exact: true }).click();
+          await page.locator(".dashboard-details").waitFor({ state: "hidden" });
           const compact = await page.locator(".dashboard").evaluate((el) => ({
             height: el.getBoundingClientRect().height,
             overflow: el.scrollWidth > el.clientWidth,
@@ -300,7 +315,7 @@ try {
   resource = await call("runtime.metrics");
   assert.deepEqual(errors, []);
   await writeFile(
-    `docs/evidence/dashboard-collapsible${suffix}.json`,
+    `docs/evidence/${evidencePrefix}${suffix}.json`,
     JSON.stringify(
       {
         date: new Date().toISOString(),

@@ -1,0 +1,206 @@
+{
+  "date": "2026-10-31T13:29:46.7935078Z",
+  "version": "0.1.10",
+  "installer": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.10.exe",
+  "bytes": 132561326,
+  "sha256": "9b110a910a21745cd78e54b9424f8bb323bf76a77cd6b813d9a71f8a7f4cf779",
+  "signature": "NotSigned",
+  "lockfileSha256": "fc83d090a2e611e8cdc53828a6c0316f78db941ef12a2dc316626077c0c401e2",
+  "distributionFiles": [
+    {
+      "path": "out\\main\\host.js",
+      "sha256": "584d02b1e3d6db2dbfaff8ecf384ec1bc6e0520c5ba4228d11d38bb3b157085e"
+    },
+    {
+      "path": "out\\main\\index.js",
+      "sha256": "3967abf94bd103a915f070cad49700c1aee59ba43c63998060ba142776ae0f67"
+    },
+    {
+      "path": "out\\main\\m0.js",
+      "sha256": "c29e6d9842e6f4f8e8ffb34e4a971da3904d361518b9b98b024e93ec308ded2f"
+    },
+    {
+      "path": "out\\main\\chunks\\index-CE5MFQXE.js",
+      "sha256": "92ce107ea203ced1ad76670656d1156bd71baa849ff0b1495093b6fda35d261c"
+    },
+    {
+      "path": "out\\preload\\index.cjs",
+      "sha256": "407c7f078c90cd54ca744cb137e0cb58988196a371fc76e97602b60f91a688f8"
+    },
+    {
+      "path": "out\\renderer\\index.html",
+      "sha256": "1c388393cb4bb4913e2a9a073738f79bdd1825c3c9ac0778b4d6600cf7207b22"
+    },
+    {
+      "path": "out\\renderer\\pi-app.png",
+      "sha256": "c354f42aa075b8f4e67655de4f36166e9104e079cf0a0c91f1aa4ded0abb1c3c"
+    },
+    {
+      "path": "out\\renderer\\pi.svg",
+      "sha256": "d266b2c1d2c7bf169ca30d438963b176fba16fea6263b9ac30c8302f34ad7ce7"
+    },
+    {
+      "path": "out\\renderer\\assets\\codicon-ngg6Pgfi.ttf",
+      "sha256": "9d25513c861704be650eacef8c4588aceabdc8b668857747b5e42b299e926918"
+    },
+    {
+      "path": "out\\renderer\\assets\\Editor-BVh6A5SU.css",
+      "sha256": "cfb3d20a61c3cfe397416570a4172d419fcdfc64829d1d18452f4308cc2ca485"
+    },
+    {
+      "path": "out\\renderer\\assets\\Editor-D--ioYXi.js",
+      "sha256": "7a9613bd03e84afb13e073370eae749986e53906ff7022664140b87bee6c70b8"
+    },
+    {
+      "path": "out\\renderer\\assets\\editor.worker-0LA2xM0q.js",
+      "sha256": "a4c6f209fc4ca449b15b60f48b4870aa17aa5a795d7330c19133196daff908ca"
+    },
+    {
+      "path": "out\\renderer\\assets\\index-BBij8Wyu.js",
+      "sha256": "e3c67039e0ffb6d901e618acb9ce6223a03c129593b175cb8736ef3e80c2877e"
+    },
+    {
+      "path": "out\\renderer\\assets\\index-BWw_VqCR.css",
+      "sha256": "544278adf08a045bd5be88dec30291b1e90cf1a376c9af492850fc2b741ad961"
+    },
+    {
+      "path": "out\\renderer\\assets\\javascript-DHyFoKmG.js",
+      "sha256": "105b08bbd870133a007c4c9c2d4dd9b4e9b70c64667d07b3e3aa155136b14e3d"
+    },
+    {
+      "path": "out\\renderer\\assets\\markdown-BFxVWTOG.js",
+      "sha256": "f22ad36fd7b2c5e0b0ab62c8496934cb476d7142e2d4cc258fb712137c8a9946"
+    },
+    {
+      "path": "out\\renderer\\assets\\powershell-COWaemsV.js",
+      "sha256": "a3e2d221c8972e9ac6f8bd358f28aa880ebe389b3a82ab1c2a203bda45b87507"
+    },
+    {
+      "path": "out\\renderer\\assets\\python-DTjBkvNO.js",
+      "sha256": "c88b3c51dff2c80898df66d15804d750841dfd125c1ae665c0bc305aa2c74a0f"
+    },
+    {
+      "path": "out\\renderer\\assets\\shell-DiJ1NA_G.js",
+      "sha256": "3d82ac76ee937936f00f8e98d80f3b28108786b0721e20a6a29bfa8b5f94848e"
+    },
+    {
+      "path": "out\\renderer\\assets\\Tree-2oQmWWHW.js",
+      "sha256": "a843a993e7eca8b44beff40e13f96bccd3912aebc9981a4838efd371aa0e9c7c"
+    },
+    {
+      "path": "out\\renderer\\assets\\Tree-BZV40eAE.css",
+      "sha256": "77eb229e70c7949e1d9e4f542afdf7b38d85eccc656a7c3ee9b8429a339872be"
+    },
+    {
+      "path": "out\\renderer\\assets\\typescript-ChVKwZGa.js",
+      "sha256": "97840d591654edf20b361530580a51e5030fd7eb34e6d143abe7916ae8b7337b"
+    },
+    {
+      "path": "packages\\migrated-profile\\index.ts",
+      "sha256": "2f3a00bbcb2a6e29262d934c061450d1bcc272244ee96e4e350791d6a8f2762b"
+    },
+    {
+      "path": "packages\\migrated-profile\\LICENSE",
+      "sha256": "031209d8d8a252fe5faf06d34c7a9a7b086fc570f4c7a99b240230b7cd8e4833"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\load-source.mjs",
+      "sha256": "c340546f3adce6d74793eaefbef86e34c102b08e25231f4e08396e54bfdb79ff"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\verify-isolation.mjs",
+      "sha256": "d1f8150518839f494eeb5591f98ff405677d32d694c5533168b288f1777c2efb"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\verify-mcp-domain.mjs",
+      "sha256": "5bed9e51e9712c7be063a7a22dbdd3a39a1a8e195cf9eba52ca43a20262c2da2"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\verify-prompt-filter.mjs",
+      "sha256": "03e02fd91a34d137d4bdc0b127389dc5e0f2cf13a5bf5073d7434810f8e390af"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\verify-sdk.mjs",
+      "sha256": "93b0253e5c0055bd6da8c85f6f0e32a35d4c8048ae36c91935e8ef54b9e7117a"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\agent-loader.ts",
+      "sha256": "2a48ae831dfbddb1f92844b0dac20161282c799e59f3089558b67651690cb2c5"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\agent-manager.ts",
+      "sha256": "7c8ee877d194c93610321d59eae06700af3722f466a0fe05b54ec058ddad9ef3"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\agent-state.ts",
+      "sha256": "6944155ecbf829a6bf64224cfafcbd06f9f614472b149c8498ae0a02dcc239b9"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\capability-policy.ts",
+      "sha256": "4896084a17ca3b0802b3e7395fb89cd144f4a82ef73f0706ab05f14ff9e58a8b"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\commands.ts",
+      "sha256": "02c7101174f339a8efc07f1efba9ca232ebc434937f7fcac17e1d90236803785"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\compaction-manager.ts",
+      "sha256": "4e1dae1fdb784ab786d1d027d922bd9ab4dc701cfe8a00375341f3aa2ddd60e9"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\context-manager.ts",
+      "sha256": "910f4a201d99622f165ec40b49aa77902a2fe5cb1db0f9e2c4e211e803612175"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\extension-manager.ts",
+      "sha256": "23e088b0c6151d536645a63896f78bd113f3f59450b862623bcc7cfff3ce1976"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\index.ts",
+      "sha256": "a4a871863d31a9f76dd1cafac184c8874a10bda5e9f44091d21554adcfc30de8"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\model-manager.ts",
+      "sha256": "8237978d5cae1fd0bc9e6590aa673f54810a2bfef8811cf259154071a8389e34"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\profile-runtime.ts",
+      "sha256": "e4e4e3ef9592a764284d3aa795499b3225fb409d203abeee5da0f56b8729e19d"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\profile.ts",
+      "sha256": "a95f68b436d77a34d8515b64cebb6b046e4624c5572aef874ce22181e73b41a3"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\prompt-filter.ts",
+      "sha256": "479d015ffb523783593fb09df22105ab28b328c81b60db26af39f03eedd2955a"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\prompt-manager.ts",
+      "sha256": "052e71451c41c0cbf08f6ec0519374f535a8c9481243cc42d4c8e8f4dddda595"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\provider-boundary.ts",
+      "sha256": "2c94b412c5535d99c9a3c799ab6667e836b50d1be3f082798ca976941465ab60"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\request-policy.ts",
+      "sha256": "be6939ea99641f7628417fc826bd726a3b258aab082f53d1a68be93b067537fc"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\skill-manager.ts",
+      "sha256": "8f74c3fb212226ba5acad629b50b1005950b758e97d3de369ec9c363545ec14f"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\tool-manager.ts",
+      "sha256": "f8360a136701952b2a52345d2550aaa3f15aa3003a3f863c28a7a4e620f41efc"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\ui\\agent-selector.ts",
+      "sha256": "499fa11b503d7ec64e46933ca25457638d04087567e76cd375b85e8763871f22"
+    }
+  ],
+  "packagedVersionAndProductionDependenciesMatch": true,
+  "installed": false,
+  "limitations": "Direct packaged executable verification; no installation/uninstallation or commercial provider test."
+}

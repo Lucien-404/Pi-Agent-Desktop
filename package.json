@@ -1,6 +1,6 @@
 {
   "name": "pi-agent-desktop",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "A native desktop workspace for Pi",
   "author": "pi-agent-desktop contributors",
@@ -32,7 +32,8 @@
     "package:dir": "npm run build && electron-builder --win --x64 --dir",
     "test:session-interop": "node scripts/session-interop.mjs",
     "test:interface": "node scripts/interface.mjs",
-    "test:dashboard": "node scripts/dashboard.mjs"
+    "test:dashboard": "node scripts/dashboard.mjs",
+    "test:immersion": "node scripts/immersion.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.2.0",

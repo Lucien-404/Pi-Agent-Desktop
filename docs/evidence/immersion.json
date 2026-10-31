@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-31T13:27:11.225Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 沉浸式界面 zH1Ne7",
+  "executable": "source build",
+  "checks": [
+    "native disclosures animate both ways with right-side hover/focus chevrons and keyboard control",
+    "real write tool shows exact decoded content and target without JSON envelope",
+    "dashboard and project conversations have intermediate opening/closing heights; expanded resource arrow points down",
+    "Agent/model/thinking native pickers animate, support Escape and keyboard selection",
+    "real SDK thinking stream follows the bottom, respects manual scrolling, resumes at bottom",
+    "six theme/size layouts, transparent scroll tracks and reduced-motion preference"
+  ],
+  "screenshots": [
+    "docs/evidence/screenshots/immersion-tool-content-dark.png",
+    "docs/evidence/screenshots/immersion-1280-800-dark.png",
+    "docs/evidence/screenshots/immersion-1440-900-dark.png",
+    "docs/evidence/screenshots/immersion-1920-1080-dark.png",
+    "docs/evidence/screenshots/immersion-1280-800-light.png",
+    "docs/evidence/screenshots/immersion-1440-900-light.png",
+    "docs/evidence/screenshots/immersion-1920-1080-light.png"
+  ],
+  "pageErrors": []
+}

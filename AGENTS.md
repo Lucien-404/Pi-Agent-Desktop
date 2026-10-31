@@ -63,6 +63,8 @@ pi-agent-desktop/
 │   ├── agent-status.ts               # 原生工作状态文案和 pi-subagents RPC widget 有界文本转换
 │   ├── ContextUsage.tsx              # SDK 上下文估计/实际模型窗口的进度与数字展示，保留未知状态
 │   ├── Dashboard.tsx                 # 输入区上方资源/token 速度/完整上下文数字与百分比
+│   ├── OutputDisclosure.tsx          # 原生可访问折叠、右侧悬停箭头、懒展示与思考滚动跟随
+│   ├── tool-presentation.ts          # 工具参数转可读内容，保留真实换行/代码转义和未知字段
 │   ├── Projects.tsx                  # 项目命名/目录选择、折叠项目与对话导航
 │   ├── Panels.tsx                    # Agent 配置/权限表单、运行时设置和项目设置
 │   ├── Editor.tsx                    # 懒加载 Monaco、Worker、文本编辑/Diff、主题与行号定位
@@ -143,6 +145,7 @@ pi-agent-desktop/
 │   ├── session-interop.mjs           # 原生会话发现/互读、外部保护、指导/终端/后台状态、设置及打包专项
 │   ├── interface.mjs                 # 原生菜单、无卡片输出、设置/Agent 管理、动态模型窗口及重启专项
 │   ├── dashboard.mjs                 # 暂停/草稿、指导、实际资源、原生 token 速度与八种主题尺寸
+│   ├── immersion.mjs                 # 实际展开/收起帧、菜单键盘、工具内容、SDK 思考跟随及六主题尺寸
 │   ├── agent-status.mjs              # 原生状态/RPC widget、真实工具、取消/项目隔离与六种主题尺寸
 │   ├── integration.mjs               # 真实 Electron typed API 的项目/聊天/树/Git/Profile/协调集成
 │   ├── e2e.mjs                       # 实际窗口交互、搜索、编辑器、终端、主题/尺寸截图和重启
@@ -158,6 +161,7 @@ pi-agent-desktop/
 │       ├── coordinator.test.ts       # 同目录互斥、跨目录并行和终端输入标记不释放任务锁
 │       ├── activity.test.ts          # 活动边界、并行工具、状态文案与畸形 RPC widget
 │       ├── metrics.test.ts           # CPU/GPU 聚合、用量校正、取消估算与排除工具等待
+│       ├── tool-presentation.test.ts # 工具参数解码、代码转义、编辑对与扩展未知值保留
 │       ├── git.test.ts               # 真实临时 Git：文件/二进制/ignored/hooks/拒绝范围与锁
 │       └── tree.test.js              # 回合树边界、工具配对/空分支、扁平数据与 1,000 轮映射
 └── docs/
@@ -167,6 +171,7 @@ pi-agent-desktop/
     ├── RECOVERY.md                   # journal 阶段、备份、补偿、外部冲突与人工诊断说明
     ├── TEST_REPORT.md                # R01–R12 验收矩阵、复现命令、安装结论与真实限制
     └── evidence/
+        ├── immersion*.json          # 0.1.10 动画/工具内容/思考跟随、集成/仪表盘与打包验证
         ├── m0-sdk.json               # SDK 事件、导航/UI/持久化/取消等 M0 结果
         ├── m0-mcp.json               # 选中 MCP 调用和未选进程不启动结果
         ├── adapter-profile.json      # Profile/最终请求、选中扩展/MCP、非法配置等适配验证
@@ -194,6 +199,7 @@ pi-agent-desktop/
         ├── installed-e2e.json        # 安装版 UI、搜索、主题/尺寸、终端及重启结果
         ├── artifact.json             # 安装包大小/SHA-256/签名状态及锁文件哈希等交付信息
         └── screenshots/
+            ├── immersion-*.png      # 0.1.10 聊天/工具/仪表盘与深浅主题尺寸验证截图
             ├── desktop-updates-*.png # 0.1.5 可展开多项目及六种主题尺寸
             ├── agent-status-*.png    # 待命/思考/工具与六种主题尺寸的状态 UI
             ├── 1280-800-dark.png     # 1280×800 深色主题窗口验收截图
@@ -315,7 +321,7 @@ node scripts/installer-smoke.mjs
 | `PI_CODING_AGENT_DIR`         | SDK/迁移发现使用的 agentDir；由 adapter 或测试 runner 设置，勿指向真实凭据做测试 |
 | `PI_DESKTOP_TEST_NO_DIALOG=1` | 离线测试时跳过运行任务的退出确认；不是一般权限放行                               |
 | `PI_DESKTOP_EXTENSION_ROOT` | 仅 desktop-updates 专项可选的已安装扩展源码目录；测试仍隔离 HOME/agentDir 并使用离线模型，不读取该目录以外的用户配置 |
-| `PI_DESKTOP_REPORT` | integration 脚本可选的报告路径；区分直接打包验证与真实 installed-* 安装证据 |
+| `PI_DESKTOP_REPORT` | integration/package-smoke 脚本可选的报告路径；区分专项/直接打包验证与真实 installed-* 安装证据 |
 | `PI_DESKTOP_EXE`              | integration/e2e 改为启动安装 exe，并写入 installed-\* 报告                       |
 | `PI_DESKTOP_PROBE_ROOT`       | --runtime-probe 的临时文件、SQLite 和结果目录                                    |
 | `PI_DESKTOP_FAIL_PHASE`       | 仅 offline 下在指定恢复阶段抛出失败，测试正常补偿                                |

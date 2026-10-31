@@ -1,5 +1,13 @@
 # 首版验证报告
 
+## 0.1.10 沉浸式聊天与动画（2026-10-31）
+
+新增 `npm run test:immersion`，在临时 HOME/agentDir/userData/项目中通过真实 Electron、离线 SDK 和测试扩展验证：原生折叠双向中间帧、右侧悬停箭头/键盘操作、真实 write 工具参数无 JSON 外壳且换行/代码转义不变、仪表盘/项目列表平滑展开与收起、仪表盘展开箭头向下、三个原生菜单的 Escape/键盘选择、真实 thinking 分片自动跟随/手动上翻/恢复跟随、六种深浅主题尺寸和减少动画偏好。报告为 `immersion.json`，直接打包执行使用 `immersion-packaged.json`；没有读取用户凭据或执行用户提供的网络探测样例。
+
+已通过 npm ci、lint/typecheck、17 unit（含新增参数保真边界）、build、11 组 integration、6 组 interface、7 组 dashboard 和上述 6 组 immersion，pageErrors=[]。集成/界面/仪表盘使用 `immersion-integration.json` / `immersion-interface.json` / `immersion-dashboard.json` 保留旧证据。仪表盘内容为收起动画保留隐藏 DOM，原回归相应改为验证可见内容并等待过渡结束，不降低默认紧凑高度/百分比/暂停/指导/重启断言。本轮未改 SDK/权限/恢复逻辑，不重复全部迁移、SIGKILL 和压力矩阵，不声称商业模型或安装/卸载已验证。
+
+最终 `release/win-unpacked/Pi Agent Desktop.exe` 的 6 组 immersion 与 7 组 dashboard 全部通过，pageErrors=[]；SDK/SQLite/真实 PowerShell PTY/utilityProcess 探针通过。48 个 out/迁移 Profile 分发文件与工作区逐项哈希一致，包内版本和生产依赖一致。NSIS 0.1.10 为 132,561,326 bytes、NotSigned，SHA-256 `9b110a910a21745cd78e54b9424f8bb323bf76a77cd6b813d9a71f8a7f4cf779`；报告为 `immersion-packaged.json` / `immersion-dashboard-packaged.json` / `immersion-packaged-runtime.json` / `immersion-artifact.json`，校验清单追加至 release/SHA256SUMS.txt。仅直接运行打包 exe，没有安装/卸载；包内文档保留打包时状态，当前报告及新证据为最终记录。
+
 ## 0.1.9 折叠仪表盘（2026-10-30）
 
 本轮仅调整 Renderer 仪表盘展示与资源轮询生命周期。`test:dashboard` 增加默认收起高度不超过 32px、仅进度/百分比、键盘 Enter/空格与点击切换、展开完整内容、两种状态百分比一致，以及四种窗口尺寸×两种主题的展开/收起布局。新增证据使用 dashboard-collapsible*，保留 0.1.8 的旧报告/截图。已通过 lint/typecheck、源码 build、7 组 dashboard 和 6 组 interface 专项，均 pageErrors=[]；后者使用 PI_DESKTOP_EVIDENCE_PREFIX=interface-collapsible 写新报告，并验证设置、Agent、上下文和重启。首次 UI 脚本因“模型”模糊定位同时匹配进度条而失败，已改为精确定位后重跑通过。打包结果待执行后登记；本轮未更改 SDK/权限/恢复边界，不重复无关全量测试。

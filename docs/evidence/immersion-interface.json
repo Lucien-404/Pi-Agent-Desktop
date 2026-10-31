@@ -1,0 +1,34 @@
+{
+  "date": "2026-10-31T13:21:29.722Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 界面优化 9smg0v",
+  "executable": "source build",
+  "checks": [
+    "native menu removed including Alt activation; settings works without a project",
+    "thinking and real SDK tool output render without card surfaces; preferences apply immediately",
+    "Agent settings navigation preserves draft; save and activation reach real Profile",
+    "context meter follows arbitrary model window metadata and SDK usage",
+    "chat and two-column settings fit six theme/size combinations",
+    "output/file/theme preferences survive restart; meter follows the restored SDK model"
+  ],
+  "usage": {
+    "tokens": 767,
+    "contextWindow": 373123,
+    "percent": 0.20556224086963282
+  },
+  "screenshots": [
+    "docs/evidence/screenshots/immersion-interface-agents.png",
+    "docs/evidence/screenshots/immersion-interface-1280-800-dark-chat.png",
+    "docs/evidence/screenshots/immersion-interface-1280-800-dark-settings.png",
+    "docs/evidence/screenshots/immersion-interface-1280-800-light-chat.png",
+    "docs/evidence/screenshots/immersion-interface-1280-800-light-settings.png",
+    "docs/evidence/screenshots/immersion-interface-1440-900-dark-chat.png",
+    "docs/evidence/screenshots/immersion-interface-1440-900-dark-settings.png",
+    "docs/evidence/screenshots/immersion-interface-1440-900-light-chat.png",
+    "docs/evidence/screenshots/immersion-interface-1440-900-light-settings.png",
+    "docs/evidence/screenshots/immersion-interface-1920-1080-dark-chat.png",
+    "docs/evidence/screenshots/immersion-interface-1920-1080-dark-settings.png",
+    "docs/evidence/screenshots/immersion-interface-1920-1080-light-chat.png",
+    "docs/evidence/screenshots/immersion-interface-1920-1080-light-settings.png"
+  ],
+  "pageErrors": []
+}

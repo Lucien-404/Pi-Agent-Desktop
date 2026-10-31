@@ -1,5 +1,13 @@
 # 执行进度
 
+## 0.1.10：聊天沉浸感与展开动画（2026-10-31）
+
+- 思考、工具调用和结果统一使用保留原生键盘语义的折叠组件：去掉左侧标记，右侧悬停/键盘聚焦显示箭头，展开旋转向下；内容懒展示，并平滑展开和收起。项目会话列表、Agent/模型/思考强度原生菜单及仪表盘增加过渡，遵守减少动画偏好。展开仪表盘“本机资源”旁箭头改为向下，收起时仍停止资源轮询。
+- 工具参数改为目标路径加可读分区，直接展示写入文本、命令和修改前后内容，保留实际换行、Markdown 和代码中的字面转义；未知字段/嵌套参数仍可查看，不改 JSONL 或工具执行参数。聊天及内部输出滚动条改为细、低对比度、透明轨道，移除系统上下按钮。
+- 长思考内容在展开时跟随末尾；手动上翻暂停跟随，回到底部或重新展开继续。未改 SDK、权限、树导航或恢复边界。
+- 已通过 npm ci、lint/typecheck、17 unit、build、11 组 integration、6 组 interface、7 组 dashboard 和 6 组新增 immersion 专项。新增专项通过实际动画帧检查双向高度过渡、菜单键盘、真实写工具内容、真实 SDK 思考分片滚动及六种主题尺寸，pageErrors=[]；已目视检查截图。新证据使用 immersion*，保留历史报告；不沿用旧安装证据。
+- 最终直接打包 exe 的 6 组 immersion、7 组 dashboard 和 SDK/SQLite/实际 PowerShell PTY 探针通过，pageErrors=[]；48 个分发文件逐项哈希一致，包内版本和生产依赖匹配。NSIS 0.1.10 为 132,561,326 bytes、NotSigned，SHA-256 `9b110a910a21745cd78e54b9424f8bb323bf76a77cd6b813d9a71f8a7f4cf779`，见 immersion-packaged.json / immersion-dashboard-packaged.json / immersion-packaged-runtime.json / immersion-artifact.json。未安装/卸载，不改旧登记；包内文档为打包时状态，最终结果以当前报告与证据为准。
+
 ## 0.1.9：仪表盘默认折叠（2026-10-30）
 
 - 按后续反馈，将仪表盘默认收起为一行上下文进度条和百分比，不显示标题、资源数字或完整 token 数。点击展开原完整仪表盘，点击标题收起；按钮提供 aria-expanded/controls，支持 Enter/空格。

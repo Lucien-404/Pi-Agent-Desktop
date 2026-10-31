@@ -58,19 +58,8 @@ import type {
 } from "../packages/contracts";
 import "./styles.css";
 import { agentStatus, widgetLines } from "./agent-status";
-function toolTarget(args: unknown): string {
-  if (!args || typeof args !== "object") return String(args ?? "");
-  const a = args as Record<string, unknown>;
-  const primary =
-    a.command ??
-    a.path ??
-    a.file_path ??
-    a.filePath ??
-    a.url ??
-    a.query ??
-    a.pattern;
-  return typeof primary === "string" ? primary : JSON.stringify(args);
-}
+import { OutputDisclosure } from "./OutputDisclosure";
+import { toolPresentation } from "./tool-presentation";
 const Editor = lazy(() => import("./Editor")),
   Tree = lazy(() => import("./Tree"));
 type Modal = { title: string; body: ReactNode; onCancel?: () => void };
@@ -234,36 +223,38 @@ function MessageView({
     );
   if (message.role === "toolResult")
     return (
-      <details
-        className={
-          "output-disclosure tool-output " + (message.isError ? "failed" : "")
+      <OutputDisclosure
+        className={"tool-output " + (message.isError ? "failed" : "")}
+        expanded={!display.collapseTools}
+        summary={
+          <>
+            {message.isError ? "×" : "✓"} {message.toolName}{" "}
+            <span>工具结果</span>
+          </>
         }
-        open={!display.collapseTools}
       >
-        <summary>
-          {message.isError ? "×" : "✓"} {message.toolName} <span>工具结果</span>
-        </summary>
         <pre>{fullOutput ? text : text.slice(0, 20000)}</pre>
         {text.length > 20000 && !fullOutput && (
           <button onClick={() => setFullOutput(true)}>
             加载完整输出（{text.length} 字符）
           </button>
         )}
-      </details>
+      </OutputDisclosure>
     );
   return (
     <article className="message assistant">
       {blocks
         .filter((b) => b.type === "thinking")
         .map((b, i) => (
-          <details
-            className="output-disclosure thinking"
+          <OutputDisclosure
+            className="thinking"
             key={i}
-            open={!display.collapseThinking}
+            expanded={!display.collapseThinking}
+            summary="思考过程"
+            follow
           >
-            <summary>思考过程</summary>
             <pre>{b.thinking}</pre>
-          </details>
+          </OutputDisclosure>
         ))}
       {text && (
         <Markdown
@@ -310,19 +301,35 @@ function MessageView({
       )}
       {blocks
         .filter((b) => b.type === "toolCall")
-        .map((b, i) => (
-          <details
-            className="output-disclosure tool-output"
-            key={i}
-            open={!display.collapseTools}
-          >
-            <summary>
-              ↗ {b.name} <span>调用</span>
-              <code className="tool-target">{toolTarget(b.arguments)}</code>
-            </summary>
-            <pre>{JSON.stringify(b.arguments, null, 2)}</pre>
-          </details>
-        ))}
+        .map((b, i) => {
+          const { target, sections } = toolPresentation(b.arguments);
+          return (
+            <OutputDisclosure
+              className="tool-output"
+              key={i}
+              expanded={!display.collapseTools}
+              summary={
+                <>
+                  ↗ {b.name} <span>调用</span>
+                  {target && <code className="tool-target">{target}</code>}
+                </>
+              }
+            >
+              {sections.length ? (
+                sections.map((section, j) => (
+                  <section className="tool-argument" key={j}>
+                    <small>{section.label}</small>
+                    <pre>{section.text}</pre>
+                  </section>
+                ))
+              ) : (
+                <p className="muted">
+                  {target ? "目标如上，无其他参数。" : "无参数"}
+                </p>
+              )}
+            </OutputDisclosure>
+          );
+        })}
       {message.errorMessage && (
         <p className="error-text">{message.errorMessage}</p>
       )}
