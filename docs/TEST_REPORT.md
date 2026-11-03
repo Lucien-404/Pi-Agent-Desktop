@@ -1,5 +1,15 @@
 # 首版验证报告
 
+## 0.1.11 Agent、文件右键与滚动条（2026-11-03）
+
+新增 `npm run test:workspace-improvements`，全部数据位于临时 HOME/agentDir/userData/项目，使用真实 Electron 和离线 Pi SDK。专项验证 Agent 两列双向独立滚动、仅正文编辑且 YAML/未知字段不变、源文件新窗口与 HTML 转义/无 preload、默认 Agent 和默认 Pi 跨重启、手动切换不被默认覆盖、清除默认项、根/文件夹创建和文件/目录重命名、打开的子文件在重命名后仍可通过 Monaco 保存、真实系统剪贴板、重名/非法名称/越界 junction/脏缓冲/终端/运行任务阻断，以及六种主题尺寸、菜单键盘和布局。原生、Monaco 与真实 PowerShell PTY 的滚动条尺寸和深浅主题另有实际窗口断言与截图；Explorer 集成仅拦截系统打开接口验证参数，不自动留下 Explorer 窗口。
+
+已通过 npm ci、lint/typecheck、17 unit、源码 build、11 组 integration、6 组 interface。新增专项与截图见 `workspace-improvements.json`；原集成和界面结果另存为 `workspace-improvements-integration.json` / `workspace-improvements-interface.json`，不覆盖历史证据。视觉复核发现展开目录重命名后的旧子树会误报 ENOENT，已增加请求生命周期/版本保护并对已消失的子目录等待父层刷新；专项同时断言不存在操作错误提示。
+
+新增专项源码与最终直接打包 exe 各 9 组通过，pageErrors=[]，已目视检查六种主题尺寸、菜单、Agent 和滚动条截图。打包 11 组 integration，以及真实 SDK/SQLite/PowerShell PTY 探针通过，报告为 `workspace-improvements-packaged.json` / `workspace-improvements-packaged-integration.json` / `workspace-improvements-packaged-runtime.json`。48 个 out/迁移分发文件逐项哈希、包内版本与 10 项生产依赖匹配，记录在 `workspace-improvements-artifact.json`。
+
+交付 `release/Pi Agent Desktop Setup 0.1.11.exe`，132,566,873 bytes，NotSigned，SHA-256 `d991be324e5f999b587f3e47b25a2c26cce60b4d3d74b47bc64cb4e8b0e6e65a`，另附 `release/SHA256SUMS.txt`。未安装/卸载，不改旧登记；未重跑完整 SIGKILL、长期压力矩阵或商业 Provider，不把这些已有范围限制计为本版通过。包内文档是打包时快照，当前报告和后生成的证据为最终结果。
+
 ## 0.1.10 沉浸式聊天与动画（2026-10-31）
 
 新增 `npm run test:immersion`，在临时 HOME/agentDir/userData/项目中通过真实 Electron、离线 SDK 和测试扩展验证：原生折叠双向中间帧、右侧悬停箭头/键盘操作、真实 write 工具参数无 JSON 外壳且换行/代码转义不变、仪表盘/项目列表平滑展开与收起、仪表盘展开箭头向下、三个原生菜单的 Escape/键盘选择、真实 thinking 分片自动跟随/手动上翻/恢复跟随、六种深浅主题尺寸和减少动画偏好。报告为 `immersion.json`，直接打包执行使用 `immersion-packaged.json`；没有读取用户凭据或执行用户提供的网络探测样例。

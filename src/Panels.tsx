@@ -134,6 +134,19 @@ export function AgentPanel({
                 保存并校验
               </button>
               <button
+                disabled={!selected.version}
+                onClick={() =>
+                  void api
+                    .invoke("profiles.viewSource", {
+                      projectId: project.id,
+                      path: selected.filePath,
+                    })
+                    .catch(report)
+                }
+              >
+                查看配置源文件
+              </button>
+              <button
                 className="primary"
                 disabled={
                   busy ||
@@ -277,11 +290,17 @@ export function AgentPanel({
               },
             )}
             <label>
-              完整配置（保留未知字段与正文）
+              系统提示词
               <textarea
+                aria-label="系统提示词"
                 className="profile-source"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
+                value={match ? text.slice(match[0].length) : text}
+                onChange={(e) =>
+                  setText(
+                    (match ? text.slice(0, match[0].length) : "") +
+                      e.target.value,
+                  )
+                }
                 spellCheck={false}
               />
             </label>
@@ -353,7 +372,9 @@ export function SettingsPanel({
         </button>
         <small>{project?.name || "未选择项目"}</small>
       </nav>
-      <div className="settings-content">
+      <div
+        className={`settings-content${section === "agents" ? " agents-content" : ""}`}
+      >
         <section
           className="settings-panel"
           aria-label="一般设置"

@@ -6,6 +6,8 @@ import {
   writeFile,
   rename,
   unlink,
+  mkdir,
+  lstat,
 } from "node:fs/promises";
 import { existsSync, watch, type FSWatcher } from "node:fs";
 import {
@@ -15,6 +17,7 @@ import {
   dirname,
   join,
   extname,
+  basename,
 } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -90,6 +93,86 @@ export async function safePath(root: string, input: string) {
       "链接目标位于项目外，请单独添加目标为项目",
     );
   return path;
+}
+function validName(name: string) {
+  if (
+    !name ||
+    name === "." ||
+    name === ".." ||
+    /[<>:"/\\|?*\x00-\x1f]/.test(name) ||
+    /[. ]$/.test(name) ||
+    /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
+  )
+    throw new AppError(
+      "INVALID_NAME",
+      "名称不能包含路径、Windows 保留字符或保留名称",
+    );
+}
+async function mutablePath(root: string, path: string) {
+  const absolute = await safePath(root, path);
+  const rel = relative(await realpath(root), absolute);
+  if (!rel || rel.split(/[\\/]/).some((part) => part.toLowerCase() === ".git"))
+    throw new AppError(
+      "CAPABILITY_DENIED",
+      "不能修改项目根目录或 Git 内部文件",
+    );
+  return absolute;
+}
+export async function createProjectEntry(
+  root: string,
+  parent: string,
+  name: string,
+  directory: boolean,
+) {
+  validName(name);
+  const folder = await safePath(root, parent);
+  if (!(await stat(folder)).isDirectory()) throw new Error("目标不是文件夹");
+  const target = await mutablePath(root, relative(root, join(folder, name)));
+  if (directory) await mkdir(target);
+  else await writeFile(target, "", { flag: "wx" });
+  statusCache.delete(root);
+  return { path: relative(root, target), directory };
+}
+export async function renameProjectEntry(
+  root: string,
+  path: string,
+  name: string,
+) {
+  validName(name);
+  const source = await mutablePath(root, path);
+  const target = await mutablePath(
+    root,
+    relative(root, join(dirname(source), name)),
+  );
+  if (basename(source) === name) return { path: relative(root, source) };
+  const info = await lstat(source);
+  if (existsSync(target) && source.toLowerCase() !== target.toLowerCase())
+    throw new AppError("FILE_EXISTS", "目标名称已存在，请换一个名称");
+  // .NET Move has no overwrite mode. Unlike fs.rename, a racing destination
+  // cannot replace a file on Windows. Paths travel as environment values.
+  await promisify(execFile)(
+    "powershell.exe",
+    [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      info.isDirectory()
+        ? "[System.IO.Directory]::Move($env:PI_DESKTOP_MOVE_SOURCE, $env:PI_DESKTOP_MOVE_TARGET)"
+        : "[System.IO.File]::Move($env:PI_DESKTOP_MOVE_SOURCE, $env:PI_DESKTOP_MOVE_TARGET)",
+    ],
+    {
+      windowsHide: true,
+      timeout: 10000,
+      env: {
+        ...process.env,
+        PI_DESKTOP_MOVE_SOURCE: source,
+        PI_DESKTOP_MOVE_TARGET: target,
+      },
+    },
+  );
+  statusCache.delete(root);
+  return { path: relative(root, target) };
 }
 export async function listFiles(
   root: string,

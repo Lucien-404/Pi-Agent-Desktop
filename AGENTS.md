@@ -54,6 +54,7 @@ pi-agent-desktop/
 │   │       ├── storage.ts            # SQLite 迁移、WAL/FULL、启动备份、索引/设置/草稿/journal
 │   │       ├── session-repair.ts     # 按对话完整链路迁移旧空索引、同步备份、持久计划与事务提交
 │   │       ├── files.ts              # 项目路径边界、文件分类、版本保存、Git 状态和聚合监听
+│   │       ├── profile-source.ts     # 仅发现配置的独立只读源文件窗口、HTML 转义及无 preload
 │   │       └── terminals.ts          # node-pty PowerShell、多终端、输出批次、resize 与关闭
 │   └── preload/
 │       └── index.ts                  # 仅暴露 typed window.desktop.invoke/subscribe，产物为 CJS
@@ -67,6 +68,7 @@ pi-agent-desktop/
 │   ├── tool-presentation.ts          # 工具参数转可读内容，保留真实换行/代码转义和未知字段
 │   ├── Projects.tsx                  # 项目命名/目录选择、折叠项目与对话导航
 │   ├── Panels.tsx                    # Agent 配置/权限表单、运行时设置和项目设置
+│   ├── FileMenu.tsx                  # 主题文件右键菜单、键盘定位和可重试的文件名表单
 │   ├── Editor.tsx                    # 懒加载 Monaco、Worker、文本编辑/Diff、主题与行号定位
 │   ├── Terminal.tsx                  # xterm/FitAddon、终端标签/输出缓存/输入与选中输出入草稿
 │   ├── Tree.tsx                      # Pi 扁平树还原、回合视图、ReactFlow/Dagre、列表及定位
@@ -144,6 +146,7 @@ pi-agent-desktop/
 │   ├── desktop-updates.mjs           # 项目侧栏、缺省权限、MCP 降级、默认模型重启与实际扩展隔离专项
 │   ├── session-interop.mjs           # 原生会话发现/互读、外部保护、指导/终端/后台状态、设置及打包专项
 │   ├── interface.mjs                 # 原生菜单、无卡片输出、设置/Agent 管理、动态模型窗口及重启专项
+│   ├── workspace-improvements.mjs   # Agent 独立滚动/提示词/源窗口、默认项、文件右键及统一滚动条
 │   ├── dashboard.mjs                 # 暂停/草稿、指导、实际资源、原生 token 速度与八种主题尺寸
 │   ├── immersion.mjs                 # 实际展开/收起帧、菜单键盘、工具内容、SDK 思考跟随及六主题尺寸
 │   ├── agent-status.mjs              # 原生状态/RPC widget、真实工具、取消/项目隔离与六种主题尺寸
@@ -171,6 +174,7 @@ pi-agent-desktop/
     ├── RECOVERY.md                   # journal 阶段、备份、补偿、外部冲突与人工诊断说明
     ├── TEST_REPORT.md                # R01–R12 验收矩阵、复现命令、安装结论与真实限制
     └── evidence/
+        ├── workspace-improvements*.json # 0.1.11 Agent/默认项/文件右键/滚动条及源码/打包验证
         ├── immersion*.json          # 0.1.10 动画/工具内容/思考跟随、集成/仪表盘与打包验证
         ├── m0-sdk.json               # SDK 事件、导航/UI/持久化/取消等 M0 结果
         ├── m0-mcp.json               # 选中 MCP 调用和未选进程不启动结果
@@ -199,6 +203,7 @@ pi-agent-desktop/
         ├── installed-e2e.json        # 安装版 UI、搜索、主题/尺寸、终端及重启结果
         ├── artifact.json             # 安装包大小/SHA-256/签名状态及锁文件哈希等交付信息
         └── screenshots/
+            ├── workspace-improvements*.png # 0.1.11 Agent 独立滚动、右键、编辑器/终端与主题尺寸
             ├── immersion-*.png      # 0.1.10 聊天/工具/仪表盘与深浅主题尺寸验证截图
             ├── desktop-updates-*.png # 0.1.5 可展开多项目及六种主题尺寸
             ├── agent-status-*.png    # 待命/思考/工具与六种主题尺寸的状态 UI
@@ -288,6 +293,7 @@ npm run test:optimization
 npm run test:agent-status
 npm run test:session-interop
 npm run test:interface
+npm run test:workspace-improvements
 npm run test:dashboard
 npm run test:e2e
 node scripts/recovery.mjs

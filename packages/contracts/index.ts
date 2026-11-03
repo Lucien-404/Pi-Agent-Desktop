@@ -28,11 +28,16 @@ export const methods = [
   "profiles.list",
   "profiles.save",
   "profiles.activate",
+  "profiles.viewSource",
   "files.list",
   "files.read",
   "files.save",
   "files.buffer",
   "files.diff",
+  "files.create",
+  "files.rename",
+  "files.reveal",
+  "files.copyPath",
   "terminals.create",
   "terminals.write",
   "terminals.resize",
@@ -151,6 +156,7 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     .object({ conversationId: id, entryId: id, label: z.string().max(200) })
     .strict(),
   "profiles.list": project,
+  "profiles.viewSource": file.strict(),
   "profiles.save": z
     .object({
       projectId: id,
@@ -169,6 +175,10 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     .strict(),
   "files.list": file.strict(),
   "files.read": file.strict(),
+  "files.create": file.extend({ name: id, directory: z.boolean() }).strict(),
+  "files.rename": file.extend({ name: id }).strict(),
+  "files.reveal": file.strict(),
+  "files.copyPath": file.extend({ relative: z.boolean() }).strict(),
   "files.save": file
     .extend({
       content: z.string().max(2 * 1024 * 1024),
@@ -245,6 +255,11 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
             .optional(),
           defaultModel: z
             .object({ provider: id, id })
+            .strict()
+            .nullable()
+            .optional(),
+          defaultAgent: z
+            .object({ name: id.nullable() })
             .strict()
             .nullable()
             .optional(),

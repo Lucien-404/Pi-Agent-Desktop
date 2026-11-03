@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-03T09:17:48.651Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 工作区优化 ONHeon",
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "checks": [
+    "independent Agent list/detail scrolling and prompt-only editing preserve frontmatter",
+    "source opens in a separate read-only window without preload or executable HTML",
+    "default Agent selector persists; manual switches remain until restart",
+    "root/folder/file context actions create entries and rename open descendants",
+    "path copying uses OS clipboard; Explorer receives the validated file/root",
+    "existing names, invalid paths, external junctions, dirty buffers and terminal state block mutations",
+    "native, Monaco and real terminal scrollbars share theme-aware thin styling",
+    "context menu keyboard/dismissal and six theme/size layouts",
+    "default Pi and clearing default Agent persist across restart"
+  ],
+  "screenshots": [
+    "docs/evidence/screenshots/workspace-improvements-packaged-agents.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-dark-scrollbars.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-light-scrollbars.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1280-800-dark-menu.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1280-800-dark-agents.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1280-800-light-menu.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1280-800-light-agents.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1440-900-dark-menu.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1440-900-dark-agents.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1440-900-light-menu.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1440-900-light-agents.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1920-1080-dark-menu.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1920-1080-dark-agents.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1920-1080-light-menu.png",
+    "docs/evidence/screenshots/workspace-improvements-packaged-1920-1080-light-agents.png"
+  ],
+  "pageErrors": []
+}

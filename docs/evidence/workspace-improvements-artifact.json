@@ -1,0 +1,255 @@
+{
+  "date": "2026-11-03T09:18:08.0948802Z",
+  "version": "0.1.11",
+  "installer": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.11.exe",
+  "bytes": 132566873,
+  "sha256": "d991be324e5f999b587f3e47b25a2c26cce60b4d3d74b47bc64cb4e8b0e6e65a",
+  "signature": "NotSigned",
+  "lockfileSha256": "f7866d04110b33b5b645ee27b8dfafa237943c0867affbcc61c139d551421f32",
+  "distributionFiles": [
+    {
+      "path": "out\\main\\host.js",
+      "sha256": "0bfb701ea540977935791aa0def8a84ddffb7367633ccfecf4d85126c0c97e23"
+    },
+    {
+      "path": "out\\main\\index.js",
+      "sha256": "c61006cff86d8c280775fdf005188ecc2c59c04b581cd0fd234c3f2db34d11c0"
+    },
+    {
+      "path": "out\\main\\m0.js",
+      "sha256": "c29e6d9842e6f4f8e8ffb34e4a971da3904d361518b9b98b024e93ec308ded2f"
+    },
+    {
+      "path": "out\\main\\chunks\\index-BqB294aq.js",
+      "sha256": "6b07bff988a7897f6b19c4deb4e1f522cccc2a68398e7e8af22d5171a727ebf7"
+    },
+    {
+      "path": "out\\preload\\index.cjs",
+      "sha256": "407c7f078c90cd54ca744cb137e0cb58988196a371fc76e97602b60f91a688f8"
+    },
+    {
+      "path": "out\\renderer\\index.html",
+      "sha256": "eb842c75156c86e16423caaa9e8acb6ee5fc3c02be276ef5912ee4c6e53bc47f"
+    },
+    {
+      "path": "out\\renderer\\pi-app.png",
+      "sha256": "c354f42aa075b8f4e67655de4f36166e9104e079cf0a0c91f1aa4ded0abb1c3c"
+    },
+    {
+      "path": "out\\renderer\\pi.svg",
+      "sha256": "d266b2c1d2c7bf169ca30d438963b176fba16fea6263b9ac30c8302f34ad7ce7"
+    },
+    {
+      "path": "out\\renderer\\assets\\codicon-ngg6Pgfi.ttf",
+      "sha256": "9d25513c861704be650eacef8c4588aceabdc8b668857747b5e42b299e926918"
+    },
+    {
+      "path": "out\\renderer\\assets\\Editor-BVh6A5SU.css",
+      "sha256": "cfb3d20a61c3cfe397416570a4172d419fcdfc64829d1d18452f4308cc2ca485"
+    },
+    {
+      "path": "out\\renderer\\assets\\Editor-CuQxg-Kh.js",
+      "sha256": "3ced3a58e7452a15c124184009c73a8da4431258b51ea3c77edc5dbe85b0ad60"
+    },
+    {
+      "path": "out\\renderer\\assets\\editor.worker-0LA2xM0q.js",
+      "sha256": "a4c6f209fc4ca449b15b60f48b4870aa17aa5a795d7330c19133196daff908ca"
+    },
+    {
+      "path": "out\\renderer\\assets\\index-BFtlgwDs.js",
+      "sha256": "3a10edec2e0c3fd329efd92622fdcbc46af789ee4373661fe9fcd75257c76352"
+    },
+    {
+      "path": "out\\renderer\\assets\\index-Bk6L0GoN.css",
+      "sha256": "d45311968b392ddc52e8a454bda01486e5578d91f9d1225030546c2cf444b0bf"
+    },
+    {
+      "path": "out\\renderer\\assets\\javascript-DsZn9Gyb.js",
+      "sha256": "f424c18d75ac6d7626e4a6c7c733d4c11f8bb5a333644acd547047c83139f549"
+    },
+    {
+      "path": "out\\renderer\\assets\\markdown-BFxVWTOG.js",
+      "sha256": "f22ad36fd7b2c5e0b0ab62c8496934cb476d7142e2d4cc258fb712137c8a9946"
+    },
+    {
+      "path": "out\\renderer\\assets\\powershell-COWaemsV.js",
+      "sha256": "a3e2d221c8972e9ac6f8bd358f28aa880ebe389b3a82ab1c2a203bda45b87507"
+    },
+    {
+      "path": "out\\renderer\\assets\\python-BCaxAKwT.js",
+      "sha256": "866e3426742b488b5ffbb07c1b80f553ecb51e17f55b206074539c3a7be2176a"
+    },
+    {
+      "path": "out\\renderer\\assets\\shell-DiJ1NA_G.js",
+      "sha256": "3d82ac76ee937936f00f8e98d80f3b28108786b0721e20a6a29bfa8b5f94848e"
+    },
+    {
+      "path": "out\\renderer\\assets\\Tree-BZV40eAE.css",
+      "sha256": "77eb229e70c7949e1d9e4f542afdf7b38d85eccc656a7c3ee9b8429a339872be"
+    },
+    {
+      "path": "out\\renderer\\assets\\Tree-xbP7sroc.js",
+      "sha256": "aea686d5af63630eb725a46c9fac0971a93d4b63503d08c6ecb64f7d0cda8731"
+    },
+    {
+      "path": "out\\renderer\\assets\\typescript-VL-FLZA3.js",
+      "sha256": "b1154edf481fc6017fc4748097fc222c208641ab020b66fc927cb3f6e4c16ccb"
+    },
+    {
+      "path": "packages\\migrated-profile\\index.ts",
+      "sha256": "2f3a00bbcb2a6e29262d934c061450d1bcc272244ee96e4e350791d6a8f2762b"
+    },
+    {
+      "path": "packages\\migrated-profile\\LICENSE",
+      "sha256": "031209d8d8a252fe5faf06d34c7a9a7b086fc570f4c7a99b240230b7cd8e4833"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\load-source.mjs",
+      "sha256": "c340546f3adce6d74793eaefbef86e34c102b08e25231f4e08396e54bfdb79ff"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\verify-isolation.mjs",
+      "sha256": "d1f8150518839f494eeb5591f98ff405677d32d694c5533168b288f1777c2efb"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\verify-mcp-domain.mjs",
+      "sha256": "5bed9e51e9712c7be063a7a22dbdd3a39a1a8e195cf9eba52ca43a20262c2da2"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\verify-prompt-filter.mjs",
+      "sha256": "03e02fd91a34d137d4bdc0b127389dc5e0f2cf13a5bf5073d7434810f8e390af"
+    },
+    {
+      "path": "packages\\migrated-profile\\scripts\\verify-sdk.mjs",
+      "sha256": "93b0253e5c0055bd6da8c85f6f0e32a35d4c8048ae36c91935e8ef54b9e7117a"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\agent-loader.ts",
+      "sha256": "2a48ae831dfbddb1f92844b0dac20161282c799e59f3089558b67651690cb2c5"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\agent-manager.ts",
+      "sha256": "7c8ee877d194c93610321d59eae06700af3722f466a0fe05b54ec058ddad9ef3"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\agent-state.ts",
+      "sha256": "6944155ecbf829a6bf64224cfafcbd06f9f614472b149c8498ae0a02dcc239b9"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\capability-policy.ts",
+      "sha256": "4896084a17ca3b0802b3e7395fb89cd144f4a82ef73f0706ab05f14ff9e58a8b"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\commands.ts",
+      "sha256": "02c7101174f339a8efc07f1efba9ca232ebc434937f7fcac17e1d90236803785"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\compaction-manager.ts",
+      "sha256": "4e1dae1fdb784ab786d1d027d922bd9ab4dc701cfe8a00375341f3aa2ddd60e9"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\context-manager.ts",
+      "sha256": "910f4a201d99622f165ec40b49aa77902a2fe5cb1db0f9e2c4e211e803612175"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\extension-manager.ts",
+      "sha256": "23e088b0c6151d536645a63896f78bd113f3f59450b862623bcc7cfff3ce1976"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\index.ts",
+      "sha256": "a4a871863d31a9f76dd1cafac184c8874a10bda5e9f44091d21554adcfc30de8"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\model-manager.ts",
+      "sha256": "8237978d5cae1fd0bc9e6590aa673f54810a2bfef8811cf259154071a8389e34"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\profile-runtime.ts",
+      "sha256": "e4e4e3ef9592a764284d3aa795499b3225fb409d203abeee5da0f56b8729e19d"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\profile.ts",
+      "sha256": "a95f68b436d77a34d8515b64cebb6b046e4624c5572aef874ce22181e73b41a3"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\prompt-filter.ts",
+      "sha256": "479d015ffb523783593fb09df22105ab28b328c81b60db26af39f03eedd2955a"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\prompt-manager.ts",
+      "sha256": "052e71451c41c0cbf08f6ec0519374f535a8c9481243cc42d4c8e8f4dddda595"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\provider-boundary.ts",
+      "sha256": "2c94b412c5535d99c9a3c799ab6667e836b50d1be3f082798ca976941465ab60"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\request-policy.ts",
+      "sha256": "be6939ea99641f7628417fc826bd726a3b258aab082f53d1a68be93b067537fc"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\skill-manager.ts",
+      "sha256": "8f74c3fb212226ba5acad629b50b1005950b758e97d3de369ec9c363545ec14f"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\tool-manager.ts",
+      "sha256": "f8360a136701952b2a52345d2550aaa3f15aa3003a3f863c28a7a4e620f41efc"
+    },
+    {
+      "path": "packages\\migrated-profile\\src\\ui\\agent-selector.ts",
+      "sha256": "499fa11b503d7ec64e46933ca25457638d04087567e76cd375b85e8763871f22"
+    }
+  ],
+  "productionDependencies": [
+    {
+      "name": "@earendil-works/pi-agent-core",
+      "version": "1.2.0"
+    },
+    {
+      "name": "@earendil-works/pi-ai",
+      "version": "1.2.0"
+    },
+    {
+      "name": "@earendil-works/pi-coding-agent",
+      "version": "1.2.0"
+    },
+    {
+      "name": "@earendil-works/pi-mcp",
+      "version": "1.2.0"
+    },
+    {
+      "name": "@earendil-works/pi-tui",
+      "version": "1.2.0"
+    },
+    {
+      "name": "better-sqlite3",
+      "version": "12.11.1"
+    },
+    {
+      "name": "jiti",
+      "version": "2.7.0"
+    },
+    {
+      "name": "node-pty",
+      "version": "1.1.0"
+    },
+    {
+      "name": "yaml",
+      "version": "2.9.0"
+    },
+    {
+      "name": "zod",
+      "version": "4.1.12"
+    }
+  ],
+  "installed": false,
+  "notes": "Direct packaged executable validation; no installation or uninstallation. Final test results are recorded in workspace-improvements-packaged*.json.",
+  "validationReports": {
+    "source": "docs/evidence/workspace-improvements.json",
+    "sourceIntegration": "docs/evidence/workspace-improvements-integration.json",
+    "interface": "docs/evidence/workspace-improvements-interface.json",
+    "packaged": "docs/evidence/workspace-improvements-packaged.json",
+    "runtime": "docs/evidence/workspace-improvements-packaged-runtime.json",
+    "packagedIntegration": "docs/evidence/workspace-improvements-packaged-integration.json"
+  }
+}

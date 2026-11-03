@@ -8,6 +8,14 @@ import "monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution";
 import "monaco-editor/esm/vs/basic-languages/powershell/powershell.contribution";
 import "monaco-editor/esm/vs/basic-languages/shell/shell.contribution";
 window.MonacoEnvironment = { getWorker: () => new EditorWorker() };
+const scrollbar = {
+  verticalScrollbarSize: 6,
+  horizontalScrollbarSize: 6,
+  verticalSliderSize: 6,
+  horizontalSliderSize: 6,
+  arrowSize: 0,
+  useShadows: false,
+};
 export default function Editor({
   value,
   onChange,
@@ -64,6 +72,7 @@ export default function Editor({
         minimap: { enabled: false },
         theme: theme === "dark" ? "vs-dark" : "vs",
         renderSideBySide: true,
+        scrollbar,
       });
       const original = monaco.editor.createModel(diff.original, language),
         modified = monaco.editor.createModel(diff.modified, language);
@@ -84,6 +93,7 @@ export default function Editor({
       fontSize: 13,
       wordWrap: "on",
       scrollBeyondLastLine: false,
+      scrollbar,
       theme: theme === "dark" ? "vs-dark" : "vs",
     });
     instance.current = editor;

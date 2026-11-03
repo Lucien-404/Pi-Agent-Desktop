@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type MouseEvent,
 } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -60,6 +61,7 @@ import "./styles.css";
 import { agentStatus, widgetLines } from "./agent-status";
 import { OutputDisclosure } from "./OutputDisclosure";
 import { toolPresentation } from "./tool-presentation";
+import { FileMenu, FileNameForm, type FileMenuAction } from "./FileMenu";
 const Editor = lazy(() => import("./Editor")),
   Tree = lazy(() => import("./Tree"));
 type Modal = { title: string; body: ReactNode; onCancel?: () => void };
@@ -128,25 +130,48 @@ function FileTree({
   path = "",
   onOpen,
   options,
+  onContextMenu,
 }: {
   project: Project;
   path?: string;
   onOpen: (path: string) => void;
   options?: { hidden: boolean; ignored: boolean };
+  onContextMenu?: (event: MouseEvent, item: FileItem) => void;
 }) {
   const [items, setItems] = useState<FileItem[]>([]),
     [expanded, setExpanded] = useState<string[]>([]);
   const { hidden, ignored } = useApp((s) => s.fileVisibility);
   useEffect(() => {
-    const load = () =>
-      api
+    let active = true,
+      revision = 0;
+    const load = () => {
+      const current = ++revision;
+      return api
         .invoke<FileItem[]>("files.list", { projectId: project.id, path })
-        .then(setItems)
-        .catch(report);
+        .then((items) => {
+          if (active && current === revision) setItems(items);
+        })
+        .catch((error) => {
+          if (!active || current !== revision) return;
+          // Parent refresh removes a renamed/deleted directory. Its old mounted
+          // subtree may receive the same watcher event before that refresh lands.
+          if (
+            path &&
+            error instanceof Error &&
+            error.message.includes("ENOENT")
+          )
+            setItems([]);
+          else report(error);
+        });
+    };
     void load();
-    return api.subscribe((e) => {
+    const unsubscribe = api.subscribe((e) => {
       if (e.type === "fileChanged" && e.projectId === project.id) void load();
     });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [project.id, path]);
   return (
     <div className="file-tree">
@@ -162,6 +187,7 @@ function FileTree({
             <button
               className="file-row"
               title={item.path}
+              onContextMenu={(event) => onContextMenu?.(event, item)}
               onClick={() =>
                 item.directory
                   ? setExpanded(
@@ -196,6 +222,7 @@ function FileTree({
                   path={item.path}
                   onOpen={onOpen}
                   options={options ?? { hidden, ignored }}
+                  onContextMenu={onContextMenu}
                 />
               </div>
             )}
@@ -351,12 +378,21 @@ function App() {
     [sidebar, setSidebar] = useState(true),
     [tree, setTree] = useState(false),
     [modal, setModal] = useState<Modal>(),
+    [fileMenu, setFileMenu] = useState<{
+      x: number;
+      y: number;
+      actions: FileMenuAction[];
+      trigger: HTMLElement | null;
+    }>(),
     [query, setQuery] = useState(""),
     [archived, setArchived] = useState(false),
     [defaultModel, setDefaultModel] = useState<{
       provider: string;
       id: string;
     } | null>(null),
+    [defaultAgent, setDefaultAgent] = useState<{ name: string | null } | null>(
+      null,
+    ),
     [draft, setDraft] = useState(""),
     [profiles, setProfiles] = useState<ProfileItem[]>([]),
     [runtime, setRuntime] = useState<Record<string, unknown>>(),
@@ -1125,6 +1161,104 @@ function App() {
       report(e);
     }
   };
+  const showFileMenu = (event: MouseEvent, item?: FileItem) => {
+    if (!project) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const owner = project;
+    const path = item?.path ?? "";
+    const operation = (rename: boolean, directory = false) => {
+      setModal({
+        title: rename ? "重命名" : directory ? "新建文件夹" : "新建文件",
+        body: (
+          <FileNameForm
+            initial={rename ? item?.name : ""}
+            onSubmit={async (name) => {
+              // Check local drafts too: their persistence request may still be in flight.
+              if (
+                rename &&
+                useApp
+                  .getState()
+                  .tabs.some((tab) => tab.projectId === owner.id && tab.dirty)
+              )
+                throw new Error("存在未保存文件，请先保存或放弃草稿后重命名。");
+              const result = await api.invoke<{ path: string }>(
+                rename ? "files.rename" : "files.create",
+                {
+                  projectId: owner.id,
+                  path,
+                  name,
+                  ...(!rename ? { directory } : {}),
+                },
+              );
+              if (rename) {
+                const current = useApp.getState();
+                let nextActive = current.activeTab;
+                const nextTabs = current.tabs.map((tab) => {
+                  if (
+                    tab.projectId !== owner.id ||
+                    (tab.data.path !== path &&
+                      !tab.data.path.startsWith(path + "\\") &&
+                      !tab.data.path.startsWith(path + "/"))
+                  )
+                    return tab;
+                  const nextPath =
+                    result.path + tab.data.path.slice(path.length);
+                  const key = owner.id + ":" + nextPath;
+                  if (tab.key === current.activeTab) nextActive = key;
+                  return { ...tab, key, data: { ...tab.data, path: nextPath } };
+                });
+                current.set({ tabs: nextTabs, activeTab: nextActive });
+              }
+              setModal(undefined);
+              if (
+                !rename &&
+                !directory &&
+                useApp.getState().project?.id === owner.id
+              )
+                await openFile(result.path);
+            }}
+          />
+        ),
+      });
+    };
+    const invoke =
+      (method: "files.reveal" | "files.copyPath", relative?: boolean) => () => {
+        void api
+          .invoke(method, {
+            projectId: owner.id,
+            path,
+            ...(relative !== undefined ? { relative } : {}),
+          })
+          .catch(report);
+      };
+    const actions: FileMenuAction[] = [];
+    if (item) actions.push({ label: "重命名", run: () => operation(true) });
+    if (!item || item.directory)
+      actions.push(
+        { label: "新建文件", run: () => operation(false) },
+        { label: "新建文件夹", run: () => operation(false, true) },
+      );
+    if (!item || !item.directory)
+      actions.push({
+        label: "在资源管理器中查看",
+        run: invoke("files.reveal"),
+      });
+    if (item)
+      actions.push(
+        { label: "复制绝对路径", run: invoke("files.copyPath", false) },
+        { label: "复制相对路径", run: invoke("files.copyPath", true) },
+      );
+    setFileMenu({
+      x: event.clientX,
+      y: event.clientY,
+      actions,
+      trigger:
+        event.target instanceof HTMLElement
+          ? event.target.closest("button")
+          : null,
+    });
+  };
   const newTerminal = async () => {
     if (!project) return;
     const terminal = await api.invoke<{
@@ -1160,6 +1294,9 @@ function App() {
       settingsRef.current = settings;
       setDefaultModel(
         (settings.defaultModel as { provider: string; id: string }) || null,
+      );
+      setDefaultAgent(
+        (settings.defaultAgent as { name: string | null } | null) ?? null,
       );
       editorDrafts.current = (settings.editorDrafts ?? {}) as Record<
         string,
@@ -1675,7 +1812,10 @@ function App() {
             })
           }
         />
-        <div className="section-head files-heading">
+        <div
+          className="section-head files-heading"
+          onContextMenu={(event) => showFileMenu(event)}
+        >
           <span>
             <Files size={14} />
             文件
@@ -1700,11 +1840,15 @@ function App() {
             <Search size={14} />
           </button>
         </div>
-        <div className="directory-scroll">
+        <div
+          className="directory-scroll"
+          onContextMenu={(event) => showFileMenu(event)}
+        >
           {project ? (
             <FileTree
               project={project}
               onOpen={(path) => void openFile(path).catch(report)}
+              onContextMenu={showFileMenu}
             />
           ) : (
             <p className="muted">添加项目后浏览文件</p>
@@ -2082,16 +2226,50 @@ function App() {
               aria-label="Agent"
               value={snapshot?.profile || ""}
               disabled={!conversation || running || switchingAgent}
-              onChange={(e) => void activate(e.target.value || null)}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (
+                  value === "__set_default__" ||
+                  value === "__clear_default__"
+                ) {
+                  const agent =
+                    value === "__set_default__"
+                      ? { name: snapshot?.profile ?? null }
+                      : null;
+                  void api
+                    .invoke("settings.save", {
+                      settings: { defaultAgent: agent },
+                    })
+                    .then(() => {
+                      settingsRef.current = {
+                        ...settingsRef.current,
+                        defaultAgent: agent,
+                      };
+                      setDefaultAgent(agent);
+                    })
+                    .catch(report);
+                } else void activate(value || null);
+              }}
             >
-              <option value="">默认 Pi</option>
+              <option value="">
+                {defaultAgent && defaultAgent.name === null ? "★ " : ""}默认 Pi
+              </option>
               {profiles
                 .filter((p) => !p.errors.length)
                 .map((p) => (
                   <option key={p.filePath} value={p.name}>
+                    {defaultAgent?.name === p.name ? "★ " : ""}
                     {p.name}
                   </option>
                 ))}
+              <optgroup label="默认 Agent">
+                <option value="__set_default__" disabled={!snapshot}>
+                  将当前 Agent 设为默认
+                </option>
+                {defaultAgent && (
+                  <option value="__clear_default__">清除默认 Agent</option>
+                )}
+              </optgroup>
             </select>
             <select
               aria-label="模型"
@@ -2590,6 +2768,17 @@ function App() {
           Pi 1.2.0
         </span>
       </footer>
+      {fileMenu && (
+        <FileMenu
+          x={fileMenu.x}
+          y={fileMenu.y}
+          actions={fileMenu.actions}
+          onClose={() => {
+            fileMenu.trigger?.focus();
+            setFileMenu(undefined);
+          }}
+        />
+      )}
       {modal && (
         <Dialog
           key={modal.title}

@@ -1,4 +1,5 @@
-import { dialog } from "electron";
+import { dialog, shell, clipboard } from "electron";
+import { viewProfileSource } from "./profile-source";
 import { existsSync } from "node:fs";
 import {
   stat,
@@ -30,6 +31,8 @@ import {
   listFiles,
   safePath,
   hash,
+  createProjectEntry,
+  renameProjectEntry,
 } from "./files";
 import {
   AppError,
@@ -72,7 +75,7 @@ export class Workspace {
   private opening = new Map<string, Promise<HostClient>>();
   private deleting = new Set<string>();
   private closing = false;
-  private defaultModelApplied = new Set<string>();
+  private defaultsApplied = new Set<string>();
   readonly agentDir =
     process.env.PI_DESKTOP_AGENT_DIR || join(homedir(), ".pi", "agent");
   readonly offline = process.env.PI_DESKTOP_OFFLINE === "1";
@@ -223,6 +226,28 @@ export class Workspace {
             0) + 1;
         this.store.saveSettings("host-epoch:" + id, { epoch });
         const sessionFile = c.sessionFile || undefined;
+        const applyDefaults =
+          !this.defaultsApplied.has(id) &&
+          !repair &&
+          !Object.keys(overrides).length;
+        const defaultAgent = applyDefaults
+          ? this.store.settings<{
+              defaultAgent?: { name: string | null } | null;
+            }>().defaultAgent
+          : undefined;
+        if (defaultAgent?.name) {
+          const catalog = await this.catalog(c.projectId);
+          if (
+            !catalog.profiles.some(
+              (profile) =>
+                profile.name === defaultAgent.name && !profile.errors.length,
+            )
+          )
+            throw new AppError(
+              "PROFILE_INVALID",
+              "默认 Agent 不存在或配置非法，请在聊天菜单清除默认 Agent 或修复配置后重试。",
+            );
+        }
         const snapshot = await host.initialize({
           initialRevision: epoch * 1_000_000_000,
           allowCwdOverride: c.boundCwd === p.path,
@@ -234,9 +259,10 @@ export class Workspace {
           overrideProfile: !sessionFile || c.imported === true,
           trusted: p.trusted,
           offline: this.offline,
-          ...(!this.defaultModelApplied.has(id) &&
-          !repair &&
-          !Object.keys(overrides).length
+          ...(defaultAgent
+            ? { profile: defaultAgent.name, overrideProfile: true }
+            : {}),
+          ...(applyDefaults
             ? {
                 defaultModel:
                   this.store.settings<{
@@ -269,7 +295,7 @@ export class Workspace {
           sessionDurable: true,
         });
         this.hosts.set(id, host);
-        this.defaultModelApplied.add(id);
+        this.defaultsApplied.add(id);
         this.emit({
           protocolVersion: 1,
           type: "snapshot",
@@ -1371,6 +1397,23 @@ export class Workspace {
       }
       case "profiles.list":
         return this.catalog(projectId);
+      case "profiles.viewSource": {
+        const catalog = await this.catalog(projectId);
+        const profile = catalog.profiles.find(
+          (item) => item.filePath === p.path,
+        );
+        if (!profile)
+          throw new AppError(
+            "CAPABILITY_DENIED",
+            "只能查看发现的 Agent 配置源文件",
+          );
+        await viewProfileSource(
+          profile.filePath,
+          profile.content,
+          this.store.settings<{ theme?: string }>().theme,
+        );
+        return true;
+      }
       case "profiles.activate":
         return this.replaceProfile(
           id,
@@ -1416,6 +1459,66 @@ export class Workspace {
       }
       case "files.list":
         return listFiles(this.store.project(projectId).path, String(p.path));
+      case "files.reveal": {
+        const path = await safePath(
+          this.store.project(projectId).path,
+          String(p.path),
+        );
+        const info = await stat(path);
+        if (info.isDirectory()) {
+          const error = await shell.openPath(path);
+          if (error) throw new Error(error);
+        } else shell.showItemInFolder(path);
+        return true;
+      }
+      case "files.copyPath": {
+        const root = this.store.project(projectId).path;
+        const path = await safePath(root, String(p.path));
+        await stat(path);
+        clipboard.writeText(p.relative ? relative(root, path) || "." : path);
+        return true;
+      }
+      case "files.create":
+      case "files.rename": {
+        const project = this.store.project(projectId);
+        await this.assertWrite(projectId);
+        return this.coordinator.run(
+          project.path,
+          p.name ? "修改文件目录" : "新建文件",
+          async () => {
+            // Renaming a folder affects every descendant buffer. Check aliases of
+            // the same canonical cwd as well as the currently selected project.
+            if (request.method === "files.rename") {
+              for (const peer of this.store.projects())
+                if (
+                  existsSync(peer.path) &&
+                  canonicalPath(peer.path) === canonicalPath(project.path)
+                )
+                  this.assertClean(peer.id);
+            }
+            const result =
+              request.method === "files.create"
+                ? await createProjectEntry(
+                    project.path,
+                    String(p.path),
+                    String(p.name),
+                    p.directory === true,
+                  )
+                : await renameProjectEntry(
+                    project.path,
+                    String(p.path),
+                    String(p.name),
+                  );
+            this.emit({
+              protocolVersion: 1,
+              type: "fileChanged",
+              projectId,
+              payload: { path: result.path },
+            });
+            return result;
+          },
+        );
+      }
       case "files.read": {
         const project = this.store.project(projectId);
         this.watchers.ensure(projectId, project.path, (filename) =>
