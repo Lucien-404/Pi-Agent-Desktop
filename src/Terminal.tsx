@@ -17,7 +17,10 @@ export default function Terminal({
 }) {
   const element = useRef<HTMLDivElement>(null),
     terminal = useRef<XTerm>(null),
-    fit = useRef<FitAddon>(null);
+    fit = useRef<FitAddon>(null),
+    selectionVersion = useRef(0),
+    isVisible = useRef(visible);
+  isVisible.current = visible;
   useEffect(() => {
     const term = new XTerm({
       fontSize: 12,
@@ -51,9 +54,28 @@ export default function Terminal({
           .invoke("terminals.write", { terminalId: id, text })
           .catch(report),
     );
-    const selection = term.onSelectionChange(() =>
-      onSelection(term.getSelection()),
-    );
+    let previousSelection = JSON.stringify([
+      term.getSelection(),
+      term.getSelectionPosition(),
+    ]);
+    const syncSelection = () => {
+      const text = term.getSelection();
+      const position = term.getSelectionPosition();
+      const signature = JSON.stringify([text, position]);
+      if (signature !== previousSelection) {
+        previousSelection = signature;
+        selectionVersion.current++;
+      }
+      if (isVisible.current) onSelection(text);
+    };
+    const selection = term.onSelectionChange(syncSelection);
+    // xterm 5.5 may omit selection-change after clearing and selecting the
+    // exact same range again. Read its public selection after mouseup settles.
+    const mouseUp = () =>
+      queueMicrotask(() => {
+        if (terminal.current === term && isVisible.current) syncSelection();
+      });
+    document.addEventListener("mouseup", mouseUp);
     const observer = new ResizeObserver(() => {
       try {
         addon.fit();
@@ -73,7 +95,12 @@ export default function Terminal({
       dispose();
       data.dispose();
       selection.dispose();
+      document.removeEventListener("mouseup", mouseUp);
       observer.disconnect();
+      if (terminal.current === term) {
+        terminal.current = null;
+        fit.current = null;
+      }
       term.dispose();
     };
   }, [id]);
@@ -107,6 +134,7 @@ export default function Terminal({
     if (visible) {
       fit.current?.fit();
       terminal.current?.focus();
+      onSelection(terminal.current?.getSelection() ?? "");
     }
   }, [visible]);
   return (
@@ -114,6 +142,45 @@ export default function Terminal({
       className="terminal-canvas"
       ref={element}
       style={{ display: visible ? "block" : "none" }}
+      onContextMenuCapture={(event) => {
+        const term = terminal.current;
+        if (!term || !isVisible.current) return;
+        const text = term.getSelection();
+        const version = selectionVersion.current;
+        // Handle this before xterm moves its textarea for the browser menu.
+        event.preventDefault();
+        event.stopPropagation();
+        if (text) {
+          void api
+            .invoke("clipboard.writeText", { text })
+            .then(() => {
+              if (
+                terminal.current === term &&
+                selectionVersion.current === version
+              )
+                term.clearSelection();
+            })
+            .catch(report);
+        } else {
+          term.focus();
+          void api
+            .invoke<string>("terminals.clipboardText", { terminalId: id })
+            .then((value) => {
+              if (
+                value &&
+                terminal.current === term &&
+                isVisible.current &&
+                term.element?.contains(document.activeElement) &&
+                selectionVersion.current === version &&
+                !term.hasSelection()
+              ) {
+                term.focus();
+                term.paste(value);
+              }
+            })
+            .catch(report);
+        }
+      }}
     />
   );
 }

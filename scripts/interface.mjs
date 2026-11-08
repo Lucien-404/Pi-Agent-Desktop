@@ -171,7 +171,7 @@ try {
         .getByRole("button", { name: "保存并校验", exact: true })
         .click();
       await page
-        .getByText("已保存并校验，需单独激活后生效。", { exact: true })
+        .getByText("已写入配置文件并校验；当前对话仍使用原权限，点击“激活此 Agent”应用新配置。", { exact: true })
         .waitFor();
       assert(
         (

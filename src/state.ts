@@ -88,6 +88,8 @@ export type EditorTab = {
   text: string;
   dirty: boolean;
   conflict: boolean;
+  missing?: boolean;
+  saveError?: string;
   line?: number;
 };
 type State = {

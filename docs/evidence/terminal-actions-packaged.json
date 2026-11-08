@@ -1,0 +1,15 @@
+{
+  "date": "2026-11-04T07:57:10.512Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 终端复制 m7pPkU",
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "checks": [
+    "left-drag then right-click copies PTY output and clears selection and highlight",
+    "Chinese and multiline selections copy exactly in dark and light themes",
+    "selection-to-draft remains available before copying, and copy never enters PowerShell text",
+    "empty-selection right-click pastes only into the active terminal and malformed requests are rejected",
+    "multiline clipboard text uses terminal paste semantics and empty/oversized text is handled",
+    "exited PowerShell output stays selectable and supports right-click copy",
+    "ordinary runs retain terminal clipboard access; Git and closed-terminal input guards remain enforced"
+  ],
+  "pageErrors": []
+}

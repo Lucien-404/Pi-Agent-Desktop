@@ -1,0 +1,15 @@
+{
+  "date": "2026-11-03T13:00:45.686Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi IDA 兼容 1FjJN5",
+  "executable": "source build",
+  "checks": [
+    "missing MCP reference reports source; extension tools remain active",
+    "Agent settings writes removal to the actual user Profile without changing the running grant",
+    "restart preserves historical policy and explains changed source; explicit reload adopts saved config",
+    "project Profile settings also persists removal, and reactivation clears stale references",
+    "IDA component renders live ready/error text, survives page refresh and clears/disposes",
+    "unknown interactive factories stay unexecuted; broken status degrades without blocking tools"
+  ],
+  "screenshot": "docs/evidence/screenshots/ida-compat.png",
+  "pageErrors": []
+}

@@ -1,0 +1,17 @@
+{
+  "version": "0.1.16",
+  "installer": {
+    "path": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.16.exe",
+    "bytes": 132580176,
+    "sha256": "173079d0690c84513183733cb6eae1b91cde2576858efd99ebc3d9e13538e65b",
+    "signature": "NotSigned"
+  },
+  "packagedExe": {
+    "path": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+    "bytes": 235419136,
+    "sha256": "1b95a02020eda99ce9ec4e654806a1755ea72494e7c045ed222dc9d15c7945f3",
+    "signature": "NotSigned"
+  },
+  "verifiedBuildOutputFiles": 22,
+  "installerUpgradeTested": false
+}

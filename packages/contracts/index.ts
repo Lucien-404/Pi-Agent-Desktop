@@ -31,6 +31,7 @@ export const methods = [
   "profiles.viewSource",
   "files.list",
   "files.read",
+  "files.drafts",
   "files.save",
   "files.buffer",
   "files.diff",
@@ -40,6 +41,8 @@ export const methods = [
   "files.copyPath",
   "terminals.create",
   "terminals.write",
+  "terminals.clipboardText",
+  "clipboard.writeText",
   "terminals.resize",
   "terminals.close",
   "git.inspect",
@@ -86,7 +89,7 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     .object({ projectId: id, path: z.string().optional() })
     .strict(),
   "conversations.bindCwd": conversation,
-  "projects.delete": project,
+  "projects.delete": project.extend({ keepEditorDrafts: z.boolean().optional() }),
   "conversations.delete": conversation,
   "projects.update": z
     .object({
@@ -175,6 +178,7 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
     .strict(),
   "files.list": file.strict(),
   "files.read": file.strict(),
+  "files.drafts": project,
   "files.create": file.extend({ name: id, directory: z.boolean() }).strict(),
   "files.rename": file.extend({ name: id }).strict(),
   "files.reveal": file.strict(),
@@ -201,6 +205,10 @@ export const parameterSchemas: Record<Method, z.ZodType> = {
   "terminals.create": project,
   "terminals.write": z
     .object({ terminalId: id, text: z.string().max(65536) })
+    .strict(),
+  "terminals.clipboardText": z.object({ terminalId: id }).strict(),
+  "clipboard.writeText": z
+    .object({ text: z.string().min(1).max(2_000_000) })
     .strict(),
   "terminals.resize": z
     .object({

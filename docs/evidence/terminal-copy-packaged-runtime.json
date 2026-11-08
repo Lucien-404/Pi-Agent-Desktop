@@ -1,0 +1,180 @@
+{
+  "exe": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 桌面 安装验证 0HnFq2",
+  "electron": "42.11.18",
+  "node": "24.19.0",
+  "arch": "x64",
+  "sqlite": [
+    {
+      "value": "SQLITE_OK"
+    }
+  ],
+  "pty": true,
+  "host": {
+    "id": "probe",
+    "ok": true,
+    "result": {
+      "node": "24.19.0",
+      "events": [
+        "agent_start",
+        "turn_start",
+        "message_start",
+        "message_end",
+        "message_start",
+        "message_end",
+        "message_start",
+        "message_update",
+        "message_update",
+        "message_update",
+        "message_update",
+        "message_end",
+        "tool_execution_start",
+        "tool_execution_end",
+        "message_start",
+        "message_end",
+        "turn_end",
+        "turn_start",
+        "message_start",
+        "message_update",
+        "message_update",
+        "message_update",
+        "message_end",
+        "turn_end",
+        "agent_end",
+        "agent_settled"
+      ],
+      "sessionFile": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 桌面 安装验证 0HnFq2\\agent\\2026-11-03T13-34-49-642Z_01a1a19e-9f29-70c9-b7a1-4f750b18f96e.jsonl",
+      "messages": [
+        {
+          "role": "system",
+          "content": "",
+          "sections": {
+            "preamble": "You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.",
+            "tools": "<tools>\n- read: Read file contents\n\nIn addition to the tools above, you may have access to other custom tools depending on the project.\n</tools>",
+            "rules": "<rules>\n- Use read to examine files instead of cat or sed.\n- Be concise in your responses\n- Show file paths clearly when working with files\n</rules>",
+            "docs": "<docs>\nPi documentation (read only when the user asks about pi itself, its SDK, extensions, themes, skills, or TUI):\n- Main documentation: C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\resources\\app\\node_modules\\@earendil-works\\pi-coding-agent\\README.md\n- Additional docs: C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\resources\\app\\node_modules\\@earendil-works\\pi-coding-agent\\docs\n- Examples: C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\resources\\app\\node_modules\\@earendil-works\\pi-coding-agent\\examples (extensions, custom tools, SDK)\n- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory\n- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), pi packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)\n- When working on pi topics, read the docs and examples, and follow .md cross-references before implementing\n- Always read pi .md files completely and follow links to related docs (e.g., tui.md for TUI API details)\n</docs>",
+            "cwd": "<cwd>\nC:/Users/邓康楠/AppData/Local/Temp/Pi 桌面 安装验证 0HnFq2\n</cwd>"
+          },
+          "timestamp": 1793712889649,
+          "toolsAdded": [
+            {
+              "name": "read",
+              "description": "Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.",
+              "parameters": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Path to the file to read (relative or absolute)"
+                  },
+                  "offset": {
+                    "type": "number",
+                    "description": "Line number to start reading from (1-indexed)"
+                  },
+                  "limit": {
+                    "type": "number",
+                    "description": "Maximum number of lines to read"
+                  }
+                }
+              },
+              "constrainedSampling": {
+                "type": "json_schema",
+                "strict": "prefer"
+              }
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Read probe.txt"
+            }
+          ],
+          "timestamp": 1793712889647
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "tool:1793712889646:ik9l1oiwj5g",
+              "name": "read",
+              "arguments": {
+                "path": "probe.txt"
+              }
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "desktop-offline",
+          "model": "faux-1",
+          "usage": {
+            "input": 519,
+            "output": 7,
+            "cacheRead": 0,
+            "cacheWrite": 519,
+            "totalTokens": 1045,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "toolUse",
+          "timestamp": 1793712889646,
+          "thinkingLevel": "medium"
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "tool:1793712889646:ik9l1oiwj5g",
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "REAL_TOOL_RESULT"
+            }
+          ],
+          "isError": false,
+          "durationMs": 3,
+          "timestamp": 1793712889658
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "SDK_PROBE_OK"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "desktop-offline",
+          "model": "faux-1",
+          "usage": {
+            "input": 17,
+            "output": 3,
+            "cacheRead": 519,
+            "cacheWrite": 18,
+            "totalTokens": 557,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 1793712889646,
+          "thinkingLevel": "medium"
+        }
+      ],
+      "requests": 2
+    }
+  }
+}

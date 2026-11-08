@@ -1,0 +1,13 @@
+{
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 本地模型 YWIyhA",
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "checks": [
+    "SDK and actual dashboard use the exact advertised window after reopen",
+    "Idle dashboard follows a smaller live preset without reopening the conversation",
+    "Next prompt sees the new window while generation preserves auth, headers and output budget",
+    "Invalid and redirected metadata are ignored; explicit overrides and the shared config are preserved",
+    "A new Host falls back to the configured limit if the metadata endpoint is unavailable",
+    "Abort during a slow model-list probe prevents a generation request"
+  ],
+  "pageErrors": []
+}

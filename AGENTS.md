@@ -61,6 +61,7 @@ pi-agent-desktop/
 ├── src/
 │   ├── main.tsx                      # React 工作区、项目/对话/消息、菜单、导航操作、布局与快捷键
 │   ├── state.ts                      # Zustand 页面状态、快照接收、编辑标签、API 和错误展示入口
+│   ├── editor-files.ts               # 编辑草稿、自动保存计时、并发应答和磁盘版本刷新
 │   ├── agent-status.ts               # 原生工作状态文案和 pi-subagents RPC widget 有界文本转换
 │   ├── ContextUsage.tsx              # SDK 上下文估计/实际模型窗口的进度与数字展示，保留未知状态
 │   ├── Dashboard.tsx                 # 输入区上方资源/token 速度/完整上下文数字与百分比
@@ -80,8 +81,10 @@ pi-agent-desktop/
 │   │   └── index.ts                  # utility process 消息服务：SDK 会话、资源目录、校验与 probe
 │   ├── pi-adapter/
 │   │   ├── session.ts                # PiSession/Runtime、订阅、导航/fork、选项、UI 桥和生效快照
+│   │   ├── local-model-context.ts    # 本机模型窗口元数据、Pi 注册表更新与会话生命周期
 │   │   ├── activity.ts               # SDK 活动状态投影、并行工具调用和 settled 清理
 │   │   ├── output-metrics.ts         # 原生输出分片/Provider 用量的本轮速度投影，估算显式标记
+│   │   ├── status-widget.ts          # 官方 IDA 状态组件的有界文本桥、合并刷新与释放
 │   │   ├── resources.ts              # 静态资源发现、Profile 装载入口、能力选择和内置工具集合
 │   │   ├── mcp.ts                    # 官方 McpClient、选定配置连接、直接工具注册与连接释放
 │   │   ├── lease.ts                  # 会话文件独占写租约、失效 PID 回收及 SHA-256 外部改写指纹
@@ -150,6 +153,10 @@ pi-agent-desktop/
 │   ├── dashboard.mjs                 # 暂停/草稿、指导、实际资源、原生 token 速度与八种主题尺寸
 │   ├── immersion.mjs                 # 实际展开/收起帧、菜单键盘、工具内容、SDK 思考跟随及六主题尺寸
 │   ├── agent-status.mjs              # 原生状态/RPC widget、真实工具、取消/项目隔离与六种主题尺寸
+│   ├── ida-compat.mjs                # 失效引用、全局/项目写回、快照重载与 IDA 状态离线专项
+│   ├── terminal-copy.mjs             # 实际鼠标复制/清除高亮/粘贴、系统剪贴板与输入门控专项
+│   ├── editor-autosave.mjs           # Monaco 自动保存、外部修改和失效项目草稿恢复专项
+│   ├── local-model-context.mjs       # 本机模型窗口、运行中切换预设与真实 SDK 请求专项
 │   ├── integration.mjs               # 真实 Electron typed API 的项目/聊天/树/Git/Profile/协调集成
 │   ├── e2e.mjs                       # 实际窗口交互、搜索、编辑器、终端、主题/尺寸截图和重启
 │   ├── recovery.mjs                  # 四阶段 SIGKILL、重启阻断、恢复与幂等补偿
@@ -163,6 +170,7 @@ pi-agent-desktop/
 │   └── unit/
 │       ├── coordinator.test.ts       # 同目录互斥、跨目录并行和终端输入标记不释放任务锁
 │       ├── activity.test.ts          # 活动边界、并行工具、状态文案与畸形 RPC widget
+│       ├── status-widget.test.ts     # IDA 文本组件刷新、限长、迟到回调与异常/释放
 │       ├── metrics.test.ts           # CPU/GPU 聚合、用量校正、取消估算与排除工具等待
 │       ├── tool-presentation.test.ts # 工具参数解码、代码转义、编辑对与扩展未知值保留
 │       ├── git.test.ts               # 真实临时 Git：文件/二进制/ignored/hooks/拒绝范围与锁
@@ -174,6 +182,7 @@ pi-agent-desktop/
     ├── RECOVERY.md                   # journal 阶段、备份、补偿、外部冲突与人工诊断说明
     ├── TEST_REPORT.md                # R01–R12 验收矩阵、复现命令、安装结论与真实限制
     └── evidence/
+        ├── local-model-context*.json # 0.1.16 本机窗口、SDK、打包及集成验证
         ├── workspace-improvements*.json # 0.1.11 Agent/默认项/文件右键/滚动条及源码/打包验证
         ├── immersion*.json          # 0.1.10 动画/工具内容/思考跟随、集成/仪表盘与打包验证
         ├── m0-sdk.json               # SDK 事件、导航/UI/持久化/取消等 M0 结果
@@ -291,6 +300,10 @@ npm run build
 npm run test:integration
 npm run test:optimization
 npm run test:agent-status
+npm run test:ida-compat
+npm run test:terminal-copy
+npm run test:editor-autosave
+npm run test:local-model-context
 npm run test:session-interop
 npm run test:interface
 npm run test:workspace-improvements
@@ -325,7 +338,7 @@ node scripts/installer-smoke.mjs
 | `PI_DESKTOP_OFFLINE=1`        | 启用测试 Provider，仍走真实 Pi loop/hook/工具；正常产品默认不开启                |
 | `PI_DESKTOP_OFFLINE_TOKEN_RATE` | 仅离线 faux Provider 的分片速率；dashboard 专项使用 60，以实际 SDK stream 验证速度显示 |
 | `PI_CODING_AGENT_DIR`         | SDK/迁移发现使用的 agentDir；由 adapter 或测试 runner 设置，勿指向真实凭据做测试 |
-| `PI_DESKTOP_TEST_NO_DIALOG=1` | 离线测试时跳过运行任务的退出确认；不是一般权限放行                               |
+| `PI_DESKTOP_TEST_NO_DIALOG=1` | 离线测试跳过退出确认，启动错误记入日志并以非零状态退出                           |
 | `PI_DESKTOP_EXTENSION_ROOT` | 仅 desktop-updates 专项可选的已安装扩展源码目录；测试仍隔离 HOME/agentDir 并使用离线模型，不读取该目录以外的用户配置 |
 | `PI_DESKTOP_REPORT` | integration/package-smoke 脚本可选的报告路径；区分专项/直接打包验证与真实 installed-* 安装证据 |
 | `PI_DESKTOP_EXE`              | integration/e2e 改为启动安装 exe，并写入 installed-\* 报告                       |

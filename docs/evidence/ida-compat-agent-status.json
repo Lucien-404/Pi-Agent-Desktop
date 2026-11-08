@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-11-03T12:58:12.196Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 原生工作状态 gpaiQZ",
+  "checks": [
+    "RPC activation preserves selected extension tools, status and human-readable widgets",
+    "real SDK thinking/text/tool phases reach IPC; native tool execution is visible",
+    "tool failures and cancellation clear activity; project switching and stale Hosts do not leak status",
+    "status fits six theme/size combinations without shifting the composer or adding page overflow"
+  ],
+  "screenshots": [
+    "docs/evidence/screenshots/ida-compat-agent-status-thinking-dark.png",
+    "docs/evidence/screenshots/ida-compat-agent-status-tool-dark.png",
+    "docs/evidence/screenshots/ida-compat-agent-status-tool-light.png",
+    "docs/evidence/screenshots/ida-compat-agent-status-1280-800-dark.png",
+    "docs/evidence/screenshots/ida-compat-agent-status-1280-800-light.png",
+    "docs/evidence/screenshots/ida-compat-agent-status-1440-900-dark.png",
+    "docs/evidence/screenshots/ida-compat-agent-status-1440-900-light.png",
+    "docs/evidence/screenshots/ida-compat-agent-status-1920-1080-dark.png",
+    "docs/evidence/screenshots/ida-compat-agent-status-1920-1080-light.png"
+  ],
+  "pageErrors": []
+}

@@ -64,6 +64,12 @@ import {
 
 const entries = (tree: RawNode[]): Entry[] =>
   tree.flatMap((n) => [n.entry, ...entries(n.children)]);
+const fileAccessError = (error: unknown): never => {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code === "ENOENT" || code === "ENOTDIR")
+    throw new AppError("FILE_MISSING", "文件或项目目录已不存在。");
+  throw error;
+};
 type Catalog = { profiles: ProfileItem[]; resources: Resources };
 export class Workspace {
   private metrics = new ResourceMetrics();
@@ -81,6 +87,7 @@ export class Workspace {
   readonly offline = process.env.PI_DESKTOP_OFFLINE === "1";
   private runs = new Map<string, Promise<void>>();
   private requests = new Map<string, Promise<unknown>>();
+  private fileSaves = new Set<Promise<unknown>>();
   private preparing = new Map<string, Promise<void>>();
   private syncing = new Map<string, Promise<void>>();
   private scanned = new Set<string>();
@@ -129,11 +136,11 @@ export class Workspace {
       this.preparing.delete(projectId);
     }
   }
-  private assertClean(projectId: string) {
-    const buffers = this.store.settings<Record<string, string>>(
-      "buffers:" + projectId,
-    );
-    if (Object.keys(buffers).length)
+  private editorDrafts(projectId: string) {
+    return this.store.settings<Record<string, string>>("buffers:" + projectId);
+  }
+  private assertClean(projectId: string, keepEditorDrafts = false) {
+    if (!keepEditorDrafts && Object.keys(this.editorDrafts(projectId)).length)
       throw new AppError(
         "UNSAVED_BUFFERS",
         "存在未保存文件，请先保存或明确放弃草稿。",
@@ -985,7 +992,7 @@ export class Workspace {
         return true;
       }
       case "projects.delete":
-        return this.deleteProject(projectId);
+        return this.deleteProject(projectId, p.keepEditorDrafts === true);
       case "conversations.delete": {
         const c = this.store.conversation(id);
         await this.assertWrite(c.projectId);
@@ -1521,6 +1528,9 @@ export class Workspace {
       }
       case "files.read": {
         const project = this.store.project(projectId);
+        const data = await readProjectFile(project.path, String(p.path)).catch(
+          fileAccessError,
+        );
         this.watchers.ensure(projectId, project.path, (filename) =>
           this.emit({
             protocolVersion: 1,
@@ -1529,33 +1539,59 @@ export class Workspace {
             payload: { path: filename },
           }),
         );
-        return readProjectFile(project.path, String(p.path));
+        return data;
       }
+      case "files.drafts":
+        this.store.project(projectId);
+        return this.editorDrafts(projectId);
       case "files.save": {
         const project = this.store.project(projectId);
-        await this.assertWrite(projectId);
-        return this.coordinator.run(project.path, "保存文件", async () => {
-          const data = await saveProjectFile(
-            project.path,
-            String(p.path),
-            String(p.content),
-            String(p.expectedVersion),
-            p.bom === true,
-          );
-          const buffers = this.store.settings<Record<string, string>>(
-            "buffers:" + projectId,
-          );
-          delete buffers[String(p.path)];
-          this.store.saveSettings("buffers:" + projectId, buffers);
-          return data;
-        });
+        const path = String(p.path);
+        const content = String(p.content);
+        const save = (async () => {
+          await this.assertWrite(projectId);
+          return this.coordinator.run(project.path, "保存文件", async () => {
+            if (this.store.project(projectId).path !== project.path)
+              throw new AppError(
+                "PROJECT_CHANGED",
+                "项目目录已更改，请重新打开文件。",
+              );
+            const data = await saveProjectFile(
+              project.path,
+              path,
+              content,
+              String(p.expectedVersion),
+              p.bom === true,
+            );
+            const buffers = this.editorDrafts(projectId);
+            // A newer editor update can arrive while the disk write is pending.
+            if (Object.hasOwn(buffers, path) && buffers[path] === content) {
+              delete buffers[path];
+              this.store.saveSettings("buffers:" + projectId, buffers);
+            }
+            return data;
+          });
+        })();
+        this.fileSaves.add(save);
+        try {
+          return await save.catch(fileAccessError);
+        } finally {
+          this.fileSaves.delete(save);
+        }
       }
       case "files.buffer": {
-        const buffers = this.store.settings<Record<string, string>>(
-          "buffers:" + projectId,
-        );
-        if (p.dirty) buffers[String(p.path)] = String(p.content ?? "");
-        else delete buffers[String(p.path)];
+        this.store.project(projectId);
+        const path = String(p.path);
+        const buffers = this.editorDrafts(projectId);
+        if (p.dirty) {
+          this.store.saveSettings("buffers:" + projectId, {
+            ...buffers,
+            [path]: String(p.content ?? ""),
+          });
+          return true;
+        }
+        if (!Object.hasOwn(buffers, path)) return true;
+        delete buffers[path];
         this.store.saveSettings("buffers:" + projectId, buffers);
         return true;
       }
@@ -1597,6 +1633,31 @@ export class Workspace {
             );
         }
         return this.terminals.write(String(p.terminalId), String(p.text));
+      }
+      case "terminals.clipboardText": {
+        const owner = this.terminals.project(String(p.terminalId));
+        if (!owner) throw new AppError("TERMINAL_EXITED", "终端已关闭");
+        await this.assertWrite(owner);
+        if (
+          this.coordinator.busy(this.store.project(owner).path) &&
+          !this.coordinator.allowsTerminal(this.store.project(owner).path)
+        )
+          throw new AppError(
+            "PROJECT_BUSY",
+            "项目正在执行写入或恢复任务，暂不接受终端粘贴",
+          );
+        const text = clipboard.readText();
+        // Leave room for xterm's optional bracketed-paste escape sequences.
+        if (text.length > 65524)
+          throw new AppError(
+            "CLIPBOARD_TOO_LARGE",
+            "剪贴板文本过长，请分段粘贴（每次最多 65524 个字符）。",
+          );
+        return text;
+      }
+      case "clipboard.writeText": {
+        clipboard.writeText(String(p.text));
+        return true;
       }
       case "terminals.resize":
         return this.terminals.resize(
@@ -1670,14 +1731,7 @@ export class Workspace {
       case "recovery.compensate":
         return this.compensate(String(p.operationId));
       case "settings.get":
-        return {
-          ...this.store.settings<Record<string, unknown>>(),
-          editorDrafts: Object.fromEntries(
-            this.store
-              .projects()
-              .map((p) => [p.id, this.store.settings("buffers:" + p.id)]),
-          ),
-        };
+        return this.store.settings<Record<string, unknown>>();
       case "settings.save":
         this.store.saveSettings("app", {
           ...this.store.settings<Record<string, unknown>>(),
@@ -1768,10 +1822,10 @@ export class Workspace {
       }
     });
   }
-  private async deleteProject(projectId: string) {
+  private async deleteProject(projectId: string, keepEditorDrafts = false) {
     const project = this.store.project(projectId);
     await this.assertWrite(projectId);
-    this.assertClean(projectId);
+    this.assertClean(projectId, keepEditorDrafts);
     const remove = async () => {
       const conversations = this.store.conversations(projectId);
       if (conversations.some((c) => this.runs.has(c.id)))
@@ -1782,7 +1836,7 @@ export class Workspace {
           await this.opening.get(c.id)?.catch(() => {});
           await this.closeHost(c.id);
         }
-        this.assertClean(projectId);
+        this.assertClean(projectId, keepEditorDrafts);
         this.watchers.remove(projectId);
         // Retain native history, drafts, recovery plans, journals and Git refs.
         this.store.deleteProject(projectId);
@@ -1817,6 +1871,7 @@ export class Workspace {
   async shutdown() {
     this.closing = true;
     this.metrics.dispose();
+    await Promise.allSettled([...this.fileSaves]);
     await Promise.allSettled([...this.syncing.values()]);
     await Promise.allSettled(
       [...this.hosts.values()]

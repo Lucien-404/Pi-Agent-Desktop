@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-03T13:03:54.2337990Z",
+  "version": "0.1.12",
+  "installer": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.12.exe",
+  "bytes": 132570740,
+  "sha256": "d4d443b97dba1e4e768d6f2a66e8496dfbc2ab315d8d9ee5dfbb32884c236bd3",
+  "signature": "NotSigned",
+  "lockSha256": "74da7fe08ff48110bb13b6361d7d2f7dc752d2b7a0de8dcac3e1802e7ce15748",
+  "distribution": "docs/evidence/ida-compat-distribution.json",
+  "dependencies": "docs/evidence/ida-compat-dependencies.json",
+  "tests": [
+    "docs/evidence/ida-compat-packaged.json",
+    "docs/evidence/ida-compat-packaged-integration.json",
+    "docs/evidence/ida-compat-packaged-runtime.json"
+  ],
+  "installed": false
+}

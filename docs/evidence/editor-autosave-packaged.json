@@ -1,0 +1,13 @@
+{
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 编辑保存 NsB6Qg",
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "checks": [
+    "Monaco autosave without Ctrl+S preserves UTF-8 BOM and CRLF",
+    "Busy cwd preserves the draft and retries after Agent abort",
+    "A versioned save keeps a newer concurrent draft",
+    "External edit is retained until the user explicitly replaces the compared version",
+    "Deleted file draft reopens after restart and unlisted drafts can be discarded",
+    "Missing cwd can be removed with confirmation, terminal gate stays active, draft survives re-add"
+  ],
+  "pageErrors": []
+}

@@ -1,5 +1,11 @@
 # 兼容性验证
 
+## 0.1.12：Hex-Rays IDA 状态与配置来源
+
+只读检查本机安装的 HexRaysSA/ida-mcp 20261028.0.3：它通过扩展注册工具并自行建立 MCP 连接，不要求旧 ida-pro-mcp 的 mcp.json 条目。其状态组件仅依赖 theme.fg/bold、tui.requestRender 和 render/dispose，桌面对 ida-mcp:status-bar 这一已知组件提供有界文本桥，支持 mounted-once 后的异步更新、错误信息和清除。未知终端组件、交互 custom 和 overlay 仍不支持；没有将完整 TUI 放入 Renderer。
+
+本次只读发现用户 Reverse_Engineer 的源定义仍引用旧 ida-pro-mcp；桌面发现器不读取 mcp-cache.json。设置表单原来只显示已发现能力，导致失效引用仍在 YAML 中却不可见；现在可明确取消并写回。已有会话保留激活快照，源定义改变后必须显式重新加载。专项在临时配置和离线 SDK 中验证，不使用真实认证，不连接用户 IDA，不宣称完成真实 IDA/商业模型联调。
+
 2026-10-22 Windows x64；系统 Node 22.23.2、npm 10.9.8、Git 2.55.0.windows.4。本机命令 pi.ps1 解析到 Roaming/npm 下的 Pi 1.2.0。产品和测试使用项目内固定的同版本依赖，未修改全局安装或认证。
 
 固定组合见 package-lock.json：Electron 42.11.18（实际 Node 24.19.0）、Pi SDK/AI/Agent Core/MCP 1.2.0、better-sqlite3 12.11.1、node-pty 1.1.0。

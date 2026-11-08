@@ -1,0 +1,42 @@
+[
+  {
+    "name": "@earendil-works/pi-agent-core",
+    "version": "1.2.0"
+  },
+  {
+    "name": "@earendil-works/pi-ai",
+    "version": "1.2.0"
+  },
+  {
+    "name": "@earendil-works/pi-coding-agent",
+    "version": "1.2.0"
+  },
+  {
+    "name": "@earendil-works/pi-mcp",
+    "version": "1.2.0"
+  },
+  {
+    "name": "@earendil-works/pi-tui",
+    "version": "1.2.0"
+  },
+  {
+    "name": "better-sqlite3",
+    "version": "12.11.1"
+  },
+  {
+    "name": "jiti",
+    "version": "2.7.0"
+  },
+  {
+    "name": "node-pty",
+    "version": "1.1.0"
+  },
+  {
+    "name": "yaml",
+    "version": "2.9.0"
+  },
+  {
+    "name": "zod",
+    "version": "4.1.12"
+  }
+]

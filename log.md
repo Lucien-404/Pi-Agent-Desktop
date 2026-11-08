@@ -1,5 +1,33 @@
 # 更新日志
 
+## 2026-11-05：0.1.16 本地模型上下文同步
+
+Desktop 读取 Pi 已配置的本机 OpenAI 兼容模型列表，为当前模型使用 Strata 返回的实际上下文窗口。窗口在 Pi SDK 内存注册表中更新，仪表盘沿用 SDK 的用量，模型配置文件无需写回。显式窗口覆盖与已注册扩展保持优先。实际验证见 PROGRESS 和 TEST_REPORT。
+
+## 2026-11-05：0.1.15 文件自动保存与草稿恢复
+
+文件编辑停顿后自动保存，保留即时写入应用草稿、Ctrl+S、磁盘版本校验和同目录写入协调。新版能打开已经缺失的文件草稿，也能在移除项目时预览并保留草稿。重新添加同一目录可恢复所保留的草稿。离线专项、集成及安装包证据见 PROGRESS 和 TEST_REPORT。
+
+## 2026-11-04：0.1.14 终端右键复制/粘贴
+
+右键复制后清除高亮；没有选区时右键粘贴，只在终端处理。剪贴板读取绑定活跃终端并沿用恢复/任务输入门控，文本走 xterm paste 与原 PTY 输入校验，保留换行和 bracketed paste。异步回复检查终端身份、可见性和选区版本。实际验证结果与打包证据见 PROGRESS/TEST_REPORT。
+
+用户报告 net.py 再次被 VS Code 打开，本次捕获完整父进程链，源于 Vite 构建依赖执行 net use 时命中 Python Scripts 内同名脚本。依用户要求保持项目原构建方式，撤回临时包装；确认另一份源码内容匹配后，按明确授权备份并删除 D:/Python313/Scripts/net.py。系统命令解析和原构建/单元测试已恢复正常。没有修改 PATH、文件关联或全局 Pi。
+
+已通过 lint/typecheck、19 unit、build/package:win、11 组源码集成、完整 E2E、源码和最终打包 exe 各 7 组终端专项与打包 SDK/SQLite/实际 PTY 探针；pageErrors=[]，48 个分发文件 SHA 与 10 项生产依赖一致。NSIS 0.1.14 为 132,574,430 bytes、NotSigned，SHA-256 `b0078190cd001276f77fc8a79d58515768d41b5c239e75d651bcd754fa322f18`。源码/打包证据为 terminal-actions*，命令冲突处置见 net-command-conflict.json；历史证据保留。未安装/卸载，完整恢复/压力和商业 Provider 限制保留。
+
+## 2026-11-03：0.1.13 终端右键复制
+
+按要求支持左键拖选终端文字后直接右键复制。Renderer 在 capture 阶段读取真实 xterm 选区，经 typed IPC 让 Main 写入 Windows 剪贴板；非空/长度/未知字段校验沿用受限 preload 与来源检查。保留选区、发送选中输出到草稿、原键盘及 PTY 输入，不把复制变成终端输入；shell 退出后的可见输出也能复制。新增真实窗口/PowerShell/剪贴板专项，源码 5 组通过；实际完整验证与打包记录见 PROGRESS/TEST_REPORT 和 terminal-copy* 证据。未修改用户 PATH、文件关联、全局 Pi 或认证。
+
+已通过 lint/typecheck、19 unit、build/package:win、11 组源码集成、完整 E2E、源码/打包各 5 组复制专项与打包 SDK/SQLite/实际 PTY 探针；48 个分发文件和 10 项生产依赖匹配。unit exit 0，保留已知 Vite close timeout 提示。安装包 0.1.13 为 132,571,886 bytes、NotSigned，SHA-256 `03bb7c0f1dd8e4a0ac21cdea062fdbd51dd1b673f5af67a97ade99e7ae17d9fe`。未安装/卸载，未重跑完整恢复/压力或商业 Provider；包内文档是构建时状态，当前报告为最终记录。
+
+## 2026-11-03：0.1.12 失效 MCP 引用与 IDA 状态
+
+排查发现 Reverse_Engineer 源定义仍保留 ida-pro-mcp，而表单仅显示发现的能力，使失效引用被隐藏。表单现保留并标注这些项供取消，保存后读回文件、提示写回与激活的区别；聊天菜单提供重新加载，沿用已有权限预检/事务/Host 重建。快照与源配置不一致会提示，不清理历史、不自动切换策略。官方 ida-mcp:status-bar 提供受限的纯文本组件桥，支持异步刷新、失败状态、清除和释放；未知终端组件行为不变。自动测试不导入用户扩展，不连接真实 IDA，不修改全局 Pi 或用户配置。实际验证/打包证据及未覆盖限制见 PROGRESS/TEST_REPORT 的 0.1.12 节。
+
+已通过 npm ci、lint/typecheck、19 unit、M0/迁移、adapter、build/package:win，源码 6 组 IDA、11 组集成、6 组界面、9 组工作区、4 组状态专项；打包 exe 的 6 组 IDA、11 组集成与 SDK/SQLite/实际 PTY 探针通过。新证据统一使用 ida-compat-*，保留历史证据。48 个分发文件哈希和 10 项生产依赖一致。0.1.12 安装包 132,570,740 bytes、NotSigned，SHA-256 `d4d443b97dba1e4e768d6f2a66e8496dfbc2ab315d8d9ee5dfbb32884c236bd3`。未安装/卸载，未联调真实 IDA/商业模型；包内文档为构建时状态，当前报告为最终记录。
+
 ## 2026-11-03：0.1.11 Agent 设置与文件管理
 
 按本轮要求拆分 Agent 列表/详情滚动，完整配置编辑改为系统提示词正文编辑，增加独立只读源文件窗口；聊天菜单增加默认 Agent/默认 Pi 的设置、星标和清除。文件树增加文件、文件夹和根空白的主题右键菜单，支持独占新建、不覆盖目标的重命名、路径复制与 Explorer，保留目录锁、恢复及未保存编辑保护。重命名同步更新打开的文件路径，并处理旧子树刷新造成的 ENOENT 误报。

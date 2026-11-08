@@ -38,6 +38,7 @@ export default function Editor({
     monaco.editor.IStandaloneCodeEditor | monaco.editor.IStandaloneDiffEditor
   >(null);
   const latest = useRef(onChange);
+  const updating = useRef(false);
   useEffect(() => {
     const editor = instance.current;
     if (line && editor && !("getOriginalEditor" in editor)) {
@@ -72,6 +73,7 @@ export default function Editor({
         minimap: { enabled: false },
         theme: theme === "dark" ? "vs-dark" : "vs",
         renderSideBySide: true,
+        renderGutterMenu: false,
         scrollbar,
       });
       const original = monaco.editor.createModel(diff.original, language),
@@ -97,9 +99,9 @@ export default function Editor({
       theme: theme === "dark" ? "vs-dark" : "vs",
     });
     instance.current = editor;
-    const subscription = editor.onDidChangeModelContent(() =>
-      latest.current?.(editor.getValue()),
-    );
+    const subscription = editor.onDidChangeModelContent(() => {
+      if (!updating.current) latest.current?.(editor.getValue());
+    });
     if (line) {
       editor.setPosition({ lineNumber: line, column: 1 });
       editor.revealLineInCenter(line);
@@ -116,9 +118,17 @@ export default function Editor({
       editor &&
       !("getOriginalEditor" in editor) &&
       editor.getValue() !== value
-    )
+    ) {
+      updating.current = true;
       editor.setValue(value);
+      updating.current = false;
+    }
   }, [value]);
+  useEffect(() => {
+    const editor = instance.current;
+    if (editor && !("getOriginalEditor" in editor))
+      editor.updateOptions({ readOnly: readonly });
+  }, [readonly]);
   useEffect(() => {
     monaco.editor.setTheme(theme === "dark" ? "vs-dark" : "vs");
   }, [theme]);

@@ -1,0 +1,75 @@
+{
+  "date": "2026-11-04T07:53:13.7326278Z",
+  "observedLaunch": [
+    {
+      "ProcessId": 4172,
+      "ParentProcessId": 3536,
+      "Name": "Code.exe",
+      "Created": "2026-11-04T15:33:04.762984+08:00",
+      "Command": "\"D:\\vscode\\Microsoft VS Code\\Code.exe\" \"D:\\Python313\\Scripts\\net.py\""
+    },
+    {
+      "ProcessId": 3536,
+      "ParentProcessId": 21008,
+      "Name": "cmd.exe",
+      "Created": "2026-11-04T15:33:04.576313+08:00",
+      "Command": "C:\\WINDOWS\\system32\\cmd.exe /d /s /c \"net use\""
+    },
+    {
+      "ProcessId": 21008,
+      "ParentProcessId": 6896,
+      "Name": "node.exe",
+      "Created": "2026-11-04T15:32:57.554342+08:00",
+      "Command": "\"node\"   \"C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\node_modules\\.bin\\\\..\\electron-vite\\bin\\electron-vite.js\" build"
+    },
+    {
+      "ProcessId": 6896,
+      "ParentProcessId": 17104,
+      "Name": "cmd.exe",
+      "Created": "2026-11-04T15:32:47.266306+08:00",
+      "Command": "C:\\WINDOWS\\system32\\cmd.exe /d /s /c node scripts/licenses.mjs && electron-vite build"
+    },
+    {
+      "ProcessId": 17104,
+      "ParentProcessId": 3660,
+      "Name": "node.exe",
+      "Created": "2026-11-04T15:32:46.93306+08:00",
+      "Command": "\"C:\\Users\\邓康楠\\AppData\\Local\\pi-node\\current\\node.exe\" C:\\Users\\邓康楠\\AppData\\Local\\pi-node\\current/node_modules/npm/bin/npm-cli.js run build"
+    },
+    {
+      "ProcessId": 3660,
+      "ParentProcessId": 22820,
+      "Name": "pwsh.exe",
+      "Created": "2026-11-04T15:32:27.199337+08:00",
+      "Command": "\"C:\\Users\\邓康楠\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe\" -Command \"try { [Console]::OutputEncoding=[System.Text.Encoding]::UTF8 } catch {}\nnpx prettier --write src/Terminal.tsx packages/contracts/index.ts electron/main/services/workspace.ts; npm run build\""
+    }
+  ],
+  "dependencyCall": {
+    "file": "node_modules/vite/dist/node/chunks/config.js",
+    "line": 2230,
+    "command": "net use",
+    "purpose": "Windows network-drive mapping probe"
+  },
+  "removedWithUserAuthorization": "D:\\Python313\\Scripts\\net.py",
+  "retainedSource": "D:\\Impacket\\impacket-impacket_0_13_1\\impacket-impacket_0_13_1\\examples\\net.py",
+  "backup": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-net-command-backup-efaf63cbfe5a4e0db9e45d85d1cb3846\\net.py",
+  "bodiesEqualExceptShebang": true,
+  "resolvedNet": [
+    {
+      "Name": "net.exe",
+      "Source": "C:\\WINDOWS\\system32\\net.exe"
+    }
+  ],
+  "installedDuplicateExists": false,
+  "sourceExists": true,
+  "buildScriptsUnchanged": {
+    "dev": "electron-vite dev",
+    "build": "node scripts/licenses.mjs && electron-vite build"
+  },
+  "temporaryWrapperExists": false,
+  "subsequentOriginalBuildsExitCode": 0,
+  "unit": {
+    "passed": 19,
+    "exitCode": 0
+  }
+}

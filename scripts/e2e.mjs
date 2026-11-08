@@ -174,7 +174,7 @@ try {
   await page.getByRole("button", { name: "Agent 管理", exact: true }).click();
   await page.getByRole("button", { name: "＋ 新建 Agent" }).click();
   await page.getByRole("button", { name: "保存并校验" }).click();
-  await page.getByText("已保存并校验，需单独激活后生效。").waitFor();
+  await page.getByText("已写入配置文件并校验；当前对话仍使用原权限，点击“激活此 Agent”应用新配置。").waitFor();
   await page.screenshot({ path: "docs/evidence/screenshots/agents.png" });
   await page.getByLabel("关闭对话框").click();
   await page.getByLabel("工作区布局").selectOption("chat");

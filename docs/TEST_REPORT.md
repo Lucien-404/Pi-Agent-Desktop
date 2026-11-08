@@ -1,5 +1,63 @@
 # 首版验证报告
 
+## 0.1.16：Strata 本机模型上下文同步（2026-11-05）
+
+对运行中的 Strata 只读查询确认同一个模型的 `/v1/models`、`/props` 和 `/health` 报告 180,224，Pi 的静态窗口为 32,768。应用专项使用临时 HOME/agentDir/userData、独立回环模拟接口和测试专用凭据，实际 SDK 走 OpenAI 兼容的流式请求。未向用户的 Strata 发送生成请求。
+
+已通过 npm ci、lint/typecheck、19 项单测、M0/迁移、adapter、11 组 integration 及源码构建。专项初次使用了 `options.set` 不接受的测试参数，移除后通过窗口、预设、生成请求及无效元数据场景。见 `evidence/local-model-context*.json`。
+
+最终源码版和直接运行打包 exe 的 6 组专项均通过，pageErrors=[]。实测 180,224 → 65,536 的空闲切换，98,304 窗口用于下一轮模拟流式生成，畸形值和重定向不生效，首次请求返回 503 时使用配置的 32,768，显式覆盖维持 24,576。测试检查模型配置文件字节不变，探测无认证头，生成保留测试认证和头。使用 SDK 的可取消启动阶段查询，慢速查询期间暂停不会产生生成请求。打包版真实 SDK/SQLite/PowerShell PTY 探针通过。
+
+`npm run package:win` 生成 Windows x64 安装包 `Pi Agent Desktop Setup 0.1.16.exe`，132,580,176 bytes、NotSigned，SHA-256 `173079d0690c84513183733cb6eae1b91cde2576858efd99ebc3d9e13538e65b`。22 个构建文件与打包内容哈希一致。见 `evidence/local-model-context-artifact.json`。本次直接运行打包程序验证，安装升级和卸载未执行。
+
+## 0.1.15：文件自动保存与缺失草稿恢复（2026-11-05）
+
+新增 `npm run test:editor-autosave`，使用临时 HOME、agentDir、userData 和项目。真实 Monaco 输入无需 Ctrl+S 即落盘，UTF-8 BOM 和 CRLF 保留；离线 Agent 持有 cwd 任务期间保留草稿，取消任务后自动重试；并发保存保留较新的草稿。外部文件变更需显式确认才能覆盖。文件删除后原路径保持缺失，重启能打开草稿，包括上次布局中没有记录的草稿。目录移走后可预览草稿并确认移除项目，终端保护仍生效，重新添加同一目录可找回草稿。
+
+6 组专项通过，pageErrors=[]，见 `evidence/editor-autosave.json`。11 组 integration 结果见 `evidence/editor-autosave-integration.json`。npm ci、lint/typecheck、19 项单测、源码构建已通过。专项首次精确定位包含子按钮的提示时超时，改用按钮和提示容器定位。另一次页面刷新与首次加载竞争，改为完整退出重启。关闭只读 Diff 曾触发 Monaco 边栏的延迟回调，现关闭该菜单。
+
+最终源码和直接运行打包 exe 的 6 项专项均通过，pageErrors=[]。打包专项见 `evidence/editor-autosave-packaged.json`，真实 SDK/SQLite/PowerShell PTY 探针见 `evidence/editor-autosave-packaged-runtime.json`。故意指向临时缺失页面的离线测试记录错误并以状态 1 退出，见 `evidence/editor-autosave-startup-error.json`。
+
+`npm run package:win` 生成 `release/Pi Agent Desktop Setup 0.1.15.exe`，132,577,218 bytes、NotSigned，SHA-256 `0f7a273aa73e4bdeb5835e9788a421a03cea9148dbc7ac268f221b4ff5b9fe3c`。22 个 `out/` 文件与包内对应文件的 SHA-256 一致。见 `evidence/editor-autosave-artifact.json`。现有安装保留，本次验证范围为直接运行打包程序。
+
+## 0.1.14：终端右键复制/粘贴（2026-11-04）
+
+复制成功后清除原选区；无选区右键粘贴仅在终端容器触发。剪贴板读取经 live-terminal、恢复和 cwd 输入策略校验；xterm.paste 处理换行与 bracketed-paste，onData 再经原输入校验。终端/选区版本与可见性检查拒绝迟到结果，单次 65524 字符上限不截断。
+
+已通过 lint/typecheck、19 unit、源码 build、11 组 integration、完整 E2E（真实 PTY/键盘/Ctrl+C、Monaco、Agent 表单、六种主题尺寸与重启）与 7 组终端专项，pageErrors=[]；证据为 terminal-actions.json / terminal-actions-integration.json / terminal-actions-e2e.json 和相应截图，保留历史证据。沿用本会话已 npm ci 安装的依赖，未改依赖版本。自动测试仍使用临时 HOME/agentDir/userData/项目与离线 Provider，不用用户认证。
+
+专项覆盖复制后高亮/选区按钮清除、同一范围重复框选、深浅主题中文/多行原生 CRLF、发送选区到草稿、无选区右键仅向当前终端粘贴、终端外右键不改草稿、多行/空/超长剪贴板、参数和已关闭终端拒绝、shell 退出后复制、普通 Agent 保留终端输入及 Git 运行期间拒绝创建终端。xterm 5.5 的同范围选区通知遗漏通过鼠标松开后的公开 API 同步修正。首次创建会话时曾遇到 Target page closed；后续迭代修正测试通知等待、自动换行/滚动定位与 Git 门控的前置条件，最终完整 7 组通过，不将先前失败计为通过。
+
+另捕获 net.py 启动的真实父进程链，确认是 Vite 网络盘探测的 net use 同名命令冲突。用户明确要求保留原构建方式，临时包装已撤回；按用户授权删除安装目录脚本，保留匹配的源码副本和临时备份。原 dev/build 字符串、系统 PATH 与文件关联未变；系统 net.exe 调用、原 build 与 unit 结束正常。此环境处置不计为应用权限或真实模型验收。未安装/卸载，既有登记、商业 Provider、完整恢复/压力限制保留。
+
+最终 package:win 完成；直接运行打包 exe 的同组 7 项鼠标/剪贴板/终端专项全部通过，pageErrors=[]，见 terminal-actions-packaged.json。terminal-actions-packaged-runtime.json 的真实 SDK/SQLite/PowerShell PTY/工具结果与 settled 探针通过。48 个 out/迁移源码分发文件 SHA、包内版本和 10 项生产依赖一致，见 terminal-actions-distribution.json / terminal-actions-dependencies.json。
+
+安装包 `release/Pi Agent Desktop Setup 0.1.14.exe` 为 132,574,430 bytes、NotSigned，SHA-256 `b0078190cd001276f77fc8a79d58515768d41b5c239e75d651bcd754fa322f18`；产物及锁文件信息见 terminal-actions-artifact.json，release/SHA256SUMS.txt 已追加校验。仅直接运行打包 exe，未安装/卸载；包内文档为打包时快照，当前报告及新证据为最终结果。net-command-conflict.json 保存实际进程链、授权删除、保留源码与最终命令解析结果。
+
+## 0.1.13：终端右键复制（2026-11-03）
+
+新增 `npm run test:terminal-copy`，实际 Electron 窗口中通过左键拖选 xterm 输出，再右键复制，直接读取 Windows 系统剪贴板断言。5 组验证 ASCII、中文、多行及 Windows CRLF，深浅主题，选区保留与发送到草稿，后续 PowerShell 输入不受影响，无选区及另一终端不覆盖剪贴板，空/非文本/额外字段/超长 IPC 参数拒绝，以及 shell 退出后的输出仍能复制。全部测试使用临时 HOME/agentDir/userData/项目和离线 Provider，源码证据为 terminal-copy.json，pageErrors=[]；未读取用户认证。首次多行测试按 LF 断言失败，实际 xterm Windows 选区为 CRLF，已按平台断言并完整复跑通过。
+
+已通过 lint/typecheck、19 unit、build、11 组 integration 和完整 E2E。后者包含真实 PTY 输入/回显/Ctrl+C、Monaco 保存、Agent 表单、六种深浅主题尺寸与重启，pageErrors=[]。证据为 terminal-copy-integration.json / terminal-copy-e2e.json 与对应截图，原有证据保留。沿用本会话已执行 npm ci 的固定依赖与 SQLite ABI，未改依赖版本。unit exit 0，关闭时再次出现已知 Vite close timeout 提示；不据此声称测试进程清理问题已修复。未安装/卸载，不更改既有登记；商业 Provider、完整恢复/压力矩阵本轮不重复验收。
+
+package:win 与最终直接运行打包 exe 的 5 组同类专项全部通过，pageErrors=[]，见 terminal-copy-packaged.json。terminal-copy-packaged-runtime.json 验证真实 SDK/SQLite/PowerShell PTY、工具结果及 settled。48 个 out/迁移分发文件逐项 SHA、包内版本和 10 项生产依赖匹配，见 terminal-copy-distribution.json / terminal-copy-dependencies.json。
+
+交付 `release/Pi Agent Desktop Setup 0.1.13.exe`，132,571,886 bytes、NotSigned，SHA-256 `03bb7c0f1dd8e4a0ac21cdea062fdbd51dd1b673f5af67a97ade99e7ae17d9fe`；产物/锁文件哈希见 terminal-copy-artifact.json，清单已追加至 release/SHA256SUMS.txt。仅直接运行打包程序，不等同安装/卸载验收；包内文档为打包时快照，当前报告为最终记录。
+
+## 0.1.12：MCP 配置持久化与 IDA 状态（2026-11-03）
+
+新增 `npm run test:ida-compat`，真实 Electron + 离线 Pi SDK，所有配置/认证目录与项目均为临时目录。6 组专项验证：缺失服务警告定位源文件且扩展工具仍可用；设置取消不可用条目并真实写回全局 Profile；重启保持旧权限快照且提示源文件变化，显式重新加载后应用新定义；项目级 Profile 的同类写回及激活；模拟官方 IDA 的 mounted-once 组件在 requestRender 后更新、页面刷新恢复、失败文本、清除与 dispose；未知组件不执行，已知组件失败仍可调用工具。保留未知 YAML、提示词和扩展清单；mcp-cache.json 的旧服务不会被导入。证据为 ida-compat.json，pageErrors=[]。
+
+已通过 npm ci、lint/typecheck、19 unit、M0（29 MCP/34 提示词/47 隔离及真实 SDK）、adapter、build、11 组 integration 和 6 组 interface。两项 unit 验证合并刷新、ANSI/输出上限、迟到回调与清理/渲染异常。专项开发时修正了临时目录创建顺序、缺失项取消后定位和多行 widget 文本定位；原 workspace 专项启动时曾在项目恢复前打开设置，已加可操作状态/目录项就绪等待，最终复跑结果另记。失败输出不算验收通过。
+
+未用用户凭据、未运行用户扩展或连接真实 IDA；实际 MCP 连接仍由授权扩展管理。真实 IDA/server/Python/uv 环境和商业 Provider 联调未覆盖。未安装/卸载，不更改旧登记；完整 SIGKILL 与长期压力矩阵本轮未重跑。不沿用旧安装版证据。
+
+源码 9 组 workspace-improvements、4 组 agent-status 最终复跑全部通过，pageErrors=[]，包含六种深浅主题尺寸；结果与截图另存 ida-compat-workspace-improvements* / ida-compat-agent-status*。19 unit 首次退出前 Vite 报关闭超时（exit 0），使用 default + hanging-process reporter 复跑完整 19 项，正常退出且无残留报告。已目视复核 IDA ready 的源码/打包截图，失败路径的诊断不混作正常状态展示。
+
+最终直接运行 `release/win-unpacked/Pi Agent Desktop.exe`：6 组 IDA 专项、11 组 integration，以及真实 SQLite/PowerShell PTY/utilityProcess SDK 工具调用与 settled 探针全部通过。证据为 ida-compat-packaged.json / ida-compat-packaged-integration.json / ida-compat-packaged-runtime.json；6 组专项的 pageErrors=[]。48 个分发文件逐项 SHA 与当前 out/迁移源码相同，包内版本与 10 项生产依赖匹配，见 ida-compat-distribution.json / ida-compat-dependencies.json。
+
+安装包 `release/Pi Agent Desktop Setup 0.1.12.exe` 为 132,570,740 bytes、NotSigned，SHA-256 `d4d443b97dba1e4e768d6f2a66e8496dfbc2ab315d8d9ee5dfbb32884c236bd3`；锁文件与产物信息见 ida-compat-artifact.json，校验清单追加至 release/SHA256SUMS.txt。本次没有执行安装/卸载，既有安装登记限制保留。包内文档为打包时快照，最终结果以当前报告及新证据为准。
+
 ## 0.1.11 Agent、文件右键与滚动条（2026-11-03）
 
 新增 `npm run test:workspace-improvements`，全部数据位于临时 HOME/agentDir/userData/项目，使用真实 Electron 和离线 Pi SDK。专项验证 Agent 两列双向独立滚动、仅正文编辑且 YAML/未知字段不变、源文件新窗口与 HTML 转义/无 preload、默认 Agent 和默认 Pi 跨重启、手动切换不被默认覆盖、清除默认项、根/文件夹创建和文件/目录重命名、打开的子文件在重命名后仍可通过 Monaco 保存、真实系统剪贴板、重名/非法名称/越界 junction/脏缓冲/终端/运行任务阻断，以及六种主题尺寸、菜单键盘和布局。原生、Monaco 与真实 PowerShell PTY 的滚动条尺寸和深浅主题另有实际窗口断言与截图；Explorer 集成仅拦截系统打开接口验证参数，不自动留下 Explorer 窗口。

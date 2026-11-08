@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-03T13:34:45.906Z",
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi 终端复制 aGRFAQ",
+  "executable": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\win-unpacked\\Pi Agent Desktop.exe",
+  "checks": [
+    "left-drag then right-click copies selected PTY output into the real Windows clipboard",
+    "Chinese and multiline selections copy exactly in dark and light themes",
+    "copy preserves the selection-to-draft action and never enters text into PowerShell",
+    "new terminal does not copy another tab selection; malformed clipboard requests are rejected",
+    "exited PowerShell output stays selectable and supports right-click copy"
+  ],
+  "pageErrors": []
+}

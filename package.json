@@ -1,6 +1,6 @@
 {
   "name": "pi-agent-desktop",
-  "version": "0.1.11",
+  "version": "0.1.16",
   "private": true,
   "description": "A native desktop workspace for Pi",
   "author": "pi-agent-desktop contributors",
@@ -34,7 +34,11 @@
     "test:interface": "node scripts/interface.mjs",
     "test:dashboard": "node scripts/dashboard.mjs",
     "test:immersion": "node scripts/immersion.mjs",
-    "test:workspace-improvements": "node scripts/workspace-improvements.mjs"
+    "test:workspace-improvements": "node scripts/workspace-improvements.mjs",
+    "test:ida-compat": "node scripts/ida-compat.mjs",
+    "test:terminal-copy": "node scripts/terminal-copy.mjs",
+    "test:editor-autosave": "node scripts/editor-autosave.mjs",
+    "test:local-model-context": "node scripts/local-model-context.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.2.0",

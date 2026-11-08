@@ -10,6 +10,7 @@ import {
 } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { useShallow } from "zustand/react/shallow";
 import {
   FolderOpen,
   Plus,
@@ -42,6 +43,15 @@ import {
   textContent,
   type EditorTab,
 } from "./state";
+import {
+  changeEditorFile,
+  clearEditorDraft,
+  editorTab,
+  loadEditorTab,
+  refreshEditorFile,
+  saveEditorFile,
+  updateEditorTab,
+} from "./editor-files";
 import { SettingsPanel } from "./Panels";
 import { ContextUsage } from "./ContextUsage";
 import { Dashboard } from "./Dashboard";
@@ -373,6 +383,11 @@ function App() {
   const state = useApp(),
     { project, conversation, snapshots, tabs, activeTab } = state,
     snapshot = conversation ? snapshots[conversation.id] : undefined;
+  const workspaceTabs = useApp(
+    useShallow((s) =>
+      s.tabs.filter((t) => t.projectId === s.project?.id).map((t) => t.data.path),
+    ),
+  );
   const [theme, setTheme] = useState("dark"),
     [layout, setLayout] = useState("full"),
     [sidebar, setSidebar] = useState(true),
@@ -410,14 +425,13 @@ function App() {
     [nodePreview, setNodePreview] = useState(false),
     [unread, setUnread] = useState(false),
     [chatWidth, setChatWidth] = useState(45),
-    [diffBase, setDiffBase] = useState<{ oid: string; title: string }>();
+    [diffBase, setDiffBase] = useState<{ oid: string; title: string }>(),
+    [loadingProject, setLoadingProject] = useState(false);
   const messages = useRef<HTMLDivElement>(null),
     stick = useRef(true),
     composer = useRef<HTMLTextAreaElement>(null),
     draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined),
-    settingsRef = useRef<Record<string, unknown>>({}),
-    editorDrafts = useRef<Record<string, Record<string, string>>>({}),
-    loadingProject = useRef(false);
+    settingsRef = useRef<Record<string, unknown>>({});
   const submitting = useRef(false);
   const tab = tabs.find(
       (t) => t.key === activeTab && t.projectId === project?.id,
@@ -489,7 +503,7 @@ function App() {
       return;
     }
     setDiffBase(undefined);
-    loadingProject.current = true;
+    setLoadingProject(true);
     const workspace = (
       (settingsRef.current.workspaces ?? {}) as Record<string, WorkspaceLayout>
     )[p.id];
@@ -520,37 +534,32 @@ function App() {
       conversations.find((c) => !c.archived);
     if (saved && !useApp.getState().conversation) await openConversation(saved);
     if (useApp.getState().project?.id !== p.id) return;
-    for (const path of workspace?.tabs ?? []) {
-      const key = p.id + ":" + path;
-      if (useApp.getState().tabs.some((t) => t.key === key)) continue;
-      try {
-        const data = await api.invoke<FileData>("files.read", {
-          projectId: p.id,
-          path,
-        });
-        const recovered = editorDrafts.current[p.id]?.[path];
-        state.set({
-          tabs: [
-            ...useApp.getState().tabs,
-            {
-              key,
-              projectId: p.id,
-              data,
-              text: recovered ?? data.content,
-              dirty: recovered !== undefined,
-              conflict: recovered !== undefined,
-            },
-          ],
-        });
-      } catch (error) {
-        report(error);
-      }
+    const drafts = await api.invoke<Record<string, string>>("files.drafts", {
+      projectId: p.id,
+    });
+    const paths = new Set([...(workspace?.tabs ?? []), ...Object.keys(drafts)]);
+    for (const path of paths) {
       if (useApp.getState().project?.id !== p.id) return;
+      if (editorTab(p.id + ":" + path)) continue;
+      try {
+        const restored = await loadEditorTab(
+          p.id,
+          path,
+          Object.hasOwn(drafts, path) ? drafts[path] : undefined,
+        );
+        if (useApp.getState().project?.id !== p.id) return;
+        if (!editorTab(restored.key))
+          state.set({ tabs: [...useApp.getState().tabs, restored] });
+      } catch (error) {
+        if ((error as { code?: string }).code !== "FILE_MISSING") report(error);
+      }
     }
+    if (useApp.getState().project?.id !== p.id) return;
     state.set({
-      activeTab: workspace?.activeTab
-        ? p.id + ":" + workspace.activeTab
-        : useApp.getState().tabs.find((t) => t.projectId === p.id)?.key,
+      activeTab:
+        (workspace?.activeTab &&
+          editorTab(p.id + ":" + workspace.activeTab)?.key) ||
+        useApp.getState().tabs.find((t) => t.projectId === p.id)?.key,
     });
     void api
       .invoke<{ profiles: ProfileItem[] }>("profiles.list", { projectId: p.id })
@@ -565,7 +574,7 @@ function App() {
       if (useApp.getState().project?.id === p.id) setGit(next);
     } finally {
       if (useApp.getState().project?.id === p.id)
-        loadingProject.current = false;
+        setLoadingProject(false);
     }
   };
   const newConversation = async (target = project) => {
@@ -605,7 +614,7 @@ function App() {
         <div>
           <p>
             删除“{target.name}”及其对话列表记录？项目文件、原生会话、Git
-            历史和恢复记录保留。请先保存文件并关闭项目终端。
+            历史和恢复记录保留。请先关闭项目终端。
           </p>
           <div className="panel-actions">
             <button onClick={() => setModal(undefined)}>取消</button>
@@ -619,11 +628,78 @@ function App() {
         </div>
       ),
     });
-  const deleteProject = async (target: Project) => {
-    await api.invoke("projects.delete", { projectId: target.id });
+  const deleteProject = async (target: Project, keepEditorDrafts = false) => {
+    const params = { projectId: target.id };
+    const localDrafts = () =>
+      useApp.getState().tabs.filter((t) => t.projectId === target.id && t.dirty);
+    try {
+      if (keepEditorDrafts) {
+        const drafts = await api.invoke<Record<string, string>>(
+          "files.drafts",
+          params,
+        );
+        if (localDrafts().some((t) => drafts[t.data.path] !== t.text))
+          throw new Error(
+            "有草稿尚未写入应用数据，请先从编辑器复制内容或重试保存。",
+          );
+      } else if (localDrafts().length) {
+        throw Object.assign(new Error("存在未保存文件。"), {
+          code: "UNSAVED_BUFFERS",
+        });
+      }
+      await api.invoke("projects.delete", { ...params, keepEditorDrafts });
+    } catch (error) {
+      if ((error as { code?: string }).code !== "UNSAVED_BUFFERS") {
+        setModal(undefined);
+        throw error;
+      }
+      const drafts = await api.invoke<Record<string, string>>(
+        "files.drafts",
+        params,
+      );
+      const draftEntries = Object.entries({
+        ...drafts,
+        ...Object.fromEntries(localDrafts().map((t) => [t.data.path, t.text])),
+      });
+      setModal({
+        title: "项目有未保存的文件草稿",
+        body: (
+          <div>
+            <p>
+              可以查看并复制以下草稿。保留草稿并删除项目后，重新添加同一目录即可再次查看。
+            </p>
+            {draftEntries.map(([path, text]) => (
+              <details key={path}>
+                <summary>{path}</summary>
+                <textarea
+                  aria-label={path + " 草稿"}
+                  value={text}
+                  readOnly
+                  rows={6}
+                  cols={50}
+                />
+              </details>
+            ))}
+            <div className="panel-actions">
+              <button onClick={() => setModal(undefined)}>取消</button>
+              <button
+                className="danger"
+                onClick={() => void deleteProject(target, true).catch(report)}
+              >
+                保留草稿并删除项目
+              </button>
+            </div>
+          </div>
+        ),
+      });
+      return;
+    }
     const projects = await api.invoke<Project[]>("projects.list");
+    const remainingTabs = useApp
+      .getState()
+      .tabs.filter((t) => t.projectId !== target.id);
     if (useApp.getState().project?.id !== target.id) {
-      state.set({ projects });
+      state.set({ projects, tabs: remainingTabs });
       setModal(undefined);
       return;
     }
@@ -633,9 +709,11 @@ function App() {
       project: undefined,
       conversation: undefined,
       conversations: [],
-      tabs: useApp.getState().tabs.filter((t) => t.projectId !== target.id),
+      tabs: remainingTabs,
+      activeTab: undefined,
       error: undefined,
     });
+    setLoadingProject(false);
     setDraft("");
     setProfiles([]);
     setGit(undefined);
@@ -764,92 +842,51 @@ function App() {
       });
       return;
     }
-    const data = await api.invoke<FileData>("files.read", {
-        projectId: project.id,
-        path,
-      }),
-      recovered = editorDrafts.current[project.id]?.[path];
+    const opened = await loadEditorTab(project.id, path);
+    if (useApp.getState().project?.id !== project.id) return;
     state.set({
-      tabs: [
-        ...useApp.getState().tabs,
-        {
-          key,
-          projectId: project.id,
-          data,
-          text: recovered ?? data.content,
-          dirty: recovered !== undefined,
-          conflict: recovered !== undefined,
-          line,
-        },
-      ],
+      tabs: editorTab(key)
+        ? useApp.getState().tabs
+        : [...useApp.getState().tabs, { ...opened, line }],
       activeTab: key,
     });
   };
-  const changeFile = (key: string, text: string) => {
-    const current = useApp.getState().tabs.find((t) => t.key === key);
-    if (!current) return;
-    const dirty = text !== current.data.content;
-    state.set({
-      tabs: useApp
-        .getState()
-        .tabs.map((t) => (t.key === key ? { ...t, text, dirty } : t)),
-    });
-    void api
-      .invoke("files.buffer", {
-        projectId: current.projectId,
-        path: current.data.path,
-        dirty,
-        content: text,
-      })
-      .catch(report);
-  };
   const saveFile = async () => {
-    const current = useApp
-      .getState()
-      .tabs.find((t) => t.key === useApp.getState().activeTab);
-    if (!current || !current.dirty || current.conflict) return;
-    const data = await api.invoke<FileData>("files.save", {
-      projectId: current.projectId,
-      path: current.data.path,
-      content: current.text,
-      expectedVersion: current.data.version,
-      bom: current.data.bom,
-    });
-    state.set({
-      tabs: useApp
-        .getState()
-        .tabs.map((t) =>
-          t.key === current.key
-            ? { ...t, data, text: data.content, dirty: false, conflict: false }
-            : t,
-        ),
-    });
+    const { activeTab, project } = useApp.getState();
+    if (activeTab && editorTab(activeTab)?.projectId === project?.id)
+      await saveEditorFile(activeTab);
   };
   const discardTab = async (current: EditorTab) => {
-    await api.invoke("files.buffer", {
-      projectId: current.projectId,
-      path: current.data.path,
-      dirty: false,
-    });
+    await clearEditorDraft(current);
+    const { activeTab, tabs } = useApp.getState();
+    const remaining = tabs.filter((t) => t.key !== current.key);
     state.set({
-      tabs: useApp.getState().tabs.filter((t) => t.key !== current.key),
-      activeTab: useApp.getState().tabs.find((t) => t.key !== current.key)?.key,
+      tabs: remaining,
+      activeTab: activeTab === current.key
+        ? remaining.find((t) => t.projectId === current.projectId)?.key
+        : activeTab,
     });
     setModal(undefined);
   };
-  const closeTab = (current: EditorTab) => {
+  const closeTab = async (key: string) => {
+    await saveEditorFile(key);
+    const current = editorTab(key);
+    if (!current) return;
     if (!current.dirty) {
-      void discardTab(current);
+      await discardTab(current);
       return;
     }
     setModal({
       title: "文件有未保存内容",
       body: (
         <div>
-          <p>{current.data.path} 的草稿已保留。关闭前可保存或明确放弃。</p>
+          <p>
+            {current.data.path} 有未保存内容。
+            {current.missing ? "可返回编辑器复制草稿。" : "可返回编辑器继续处理。"}
+          </p>
           <div className="panel-actions">
             <button onClick={() => setModal(undefined)}>返回编辑</button>
-            <button className="danger" onClick={() => void discardTab(current)}>
+            <button className="danger" onClick={() => void discardTab(current).catch(report)}>
               放弃草稿并关闭
             </button>
           </div>
@@ -858,7 +895,7 @@ function App() {
     });
   };
   const compareFile = async () => {
-    if (!tab || !project) return;
+    if (!tab || !project || tab.missing) return;
     const disk = await api.invoke<FileData>("files.read", {
         projectId: project.id,
         path: tab.data.path,
@@ -884,43 +921,32 @@ function App() {
           {tab.conflict && (
             <div className="panel-actions">
               <button
-                onClick={() => {
-                  state.set({
-                    tabs: state.tabs.map((t) =>
-                      t.key === tab.key
-                        ? {
-                            ...t,
-                            data: disk,
-                            text: disk.content,
-                            dirty: false,
-                            conflict: false,
-                          }
-                        : t,
-                    ),
-                  });
-                  void api.invoke("files.buffer", {
-                    projectId: project.id,
-                    path: tab.data.path,
-                    dirty: false,
-                  });
-                  setModal(undefined);
-                }}
+                onClick={() =>
+                  void clearEditorDraft(tab).then(() => {
+                    updateEditorTab(tab.key, {
+                      data: disk,
+                      text: disk.content,
+                      dirty: false,
+                      conflict: false,
+                      missing: false,
+                      saveError: undefined,
+                    });
+                    setModal(undefined);
+                    void refreshEditorFile(tab.key);
+                  }).catch(report)
+                }
               >
                 采用磁盘内容
               </button>
               <button
+                disabled={disk.readonly}
                 onClick={() => {
-                  state.set({
-                    tabs: state.tabs.map((t) =>
-                      t.key === tab.key
-                        ? { ...t, data: disk, conflict: false, dirty: true }
-                        : t,
-                    ),
-                  });
+                  updateEditorTab(tab.key, { data: disk, conflict: false, missing: false });
                   setModal(undefined);
+                  void saveEditorFile(tab.key).catch(report);
                 }}
               >
-                保留草稿，允许之后手动覆盖磁盘
+                用草稿覆盖此磁盘版本
               </button>
             </div>
           )}
@@ -1277,16 +1303,14 @@ function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
   useEffect(() => {
-    if (project && !loadingProject.current)
+    if (project && !loadingProject)
       persistWorkspace(project.id, {
         layout,
         chatWidth,
-        tabs: tabs
-          .filter((t) => t.projectId === project.id)
-          .map((t) => t.data.path),
-        activeTab: tabs.find((t) => t.key === activeTab)?.data.path,
+        tabs: workspaceTabs,
+        activeTab: tab?.data.path,
       });
-  }, [project?.id, tabs, activeTab, layout, chatWidth]);
+  }, [project?.id, loadingProject, workspaceTabs, tab?.data.path, layout, chatWidth]);
   useEffect(() => {
     void (async () => {
       const settings =
@@ -1298,10 +1322,6 @@ function App() {
       setDefaultAgent(
         (settings.defaultAgent as { name: string | null } | null) ?? null,
       );
-      editorDrafts.current = (settings.editorDrafts ?? {}) as Record<
-        string,
-        Record<string, string>
-      >;
       state.set({
         fileVisibility: (settings.fileVisibility as {
           hidden: boolean;
@@ -1536,26 +1556,11 @@ function App() {
         if (event.type === "fileChanged" && event.projectId) {
           const path = (event.payload as { path: string }).path;
           for (const tab of store.tabs.filter(
-            (t) => t.projectId === event.projectId && t.data.path === path,
+            (t) => t.projectId === event.projectId &&
+              t.data.path.replaceAll("\\", "/").toLowerCase() ===
+                path.replaceAll("\\", "/").toLowerCase(),
           )) {
-            void api
-              .invoke<FileData>("files.read", {
-                projectId: tab.projectId,
-                path,
-              })
-              .then((data) => {
-                const now = useApp.getState();
-                now.set({
-                  tabs: now.tabs.map((t) =>
-                    t.key === tab.key
-                      ? t.dirty
-                        ? { ...t, conflict: data.version !== t.data.version }
-                        : { ...t, data, text: data.content }
-                      : t,
-                  ),
-                });
-              })
-              .catch(() => {});
+            void refreshEditorFile(tab.key);
           }
         }
       }),
@@ -2248,7 +2253,9 @@ function App() {
                       setDefaultAgent(agent);
                     })
                     .catch(report);
-                } else void activate(value || null);
+                } else if (value === "__reload_agent__")
+                  void activate(snapshot?.profile ?? null);
+                else void activate(value || null);
               }}
             >
               <option value="">
@@ -2262,6 +2269,11 @@ function App() {
                     {p.name}
                   </option>
                 ))}
+              <optgroup label="当前 Agent">
+                <option value="__reload_agent__" disabled={!snapshot?.profile}>
+                  重新加载当前 Agent 配置
+                </option>
+              </optgroup>
               <optgroup label="默认 Agent">
                 <option value="__set_default__" disabled={!snapshot}>
                   将当前 Agent 设为默认
@@ -2491,7 +2503,7 @@ function App() {
                       aria-label={"关闭 " + t.data.path}
                       onClick={(e) => {
                         e.stopPropagation();
-                        closeTab(t);
+                        void closeTab(t.key).catch(report);
                       }}
                     >
                       ×
@@ -2501,7 +2513,7 @@ function App() {
             </span>
             <button
               title="比较差异"
-              disabled={!tab}
+              disabled={!tab || tab.missing}
               onClick={() => void compareFile().catch(report)}
             >
               <GitBranch size={15} />
@@ -2514,14 +2526,23 @@ function App() {
               <Save size={15} />
             </button>
           </div>
-          {tab?.conflict && (
+          {tab?.missing ? (
+            <div className="file-conflict" role="status">
+              文件已不存在。{tab.dirty && "草稿已保留，可选中文本复制。"}
+              <button onClick={() => void refreshEditorFile(tab.key)}>
+                重新检查
+              </button>
+            </div>
+          ) : tab?.conflict ? (
             <div className="file-conflict">
               磁盘变化或恢复草稿：
               <button onClick={() => void compareFile().catch(report)}>
                 比较并选择
               </button>
             </div>
-          )}
+          ) : tab?.saveError ? (
+            <div className="file-conflict" role="status">{tab.saveError}</div>
+          ) : null}
           {tab ? (
             <>
               <div className="file-path">
@@ -2546,8 +2567,8 @@ function App() {
                     line={tab.line}
                     value={tab.text}
                     theme={theme}
-                    readonly={tab.data.readonly}
-                    onChange={(text) => changeFile(tab.key, text)}
+                    readonly={tab.data.readonly || tab.missing}
+                    onChange={(text) => changeEditorFile(tab.key, text)}
                   />
                 </Suspense>
               )}
@@ -2556,7 +2577,7 @@ function App() {
             <div className="empty editor-empty">
               <Files size={28} />
               <p>从左侧打开文件</p>
-              <small>Ctrl+P 快速打开 · Ctrl+S 保存</small>
+              <small>Ctrl+P 快速打开 · 自动保存 · Ctrl+S 立即保存</small>
             </div>
           )}
         </section>

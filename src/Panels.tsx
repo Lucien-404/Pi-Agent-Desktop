@@ -57,6 +57,12 @@ export function AgentPanel({
   };
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/.exec(text);
   const doc = match ? parseDocument(match[1]) : undefined;
+  const savedMatch = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/.exec(
+    selected?.content ?? "",
+  );
+  const savedFields = savedMatch
+    ? (parseDocument(savedMatch[1]).toJSON() as Record<string, unknown>)
+    : undefined;
   const update = (field: string, value: unknown) => {
     if (!doc || !match) {
       setMessage("请先修复 YAML frontmatter");
@@ -84,11 +90,14 @@ export function AgentPanel({
       setResources(result.resources);
       const name = String(doc?.get("name") || selected.name);
       const saved = result.profiles.find((p) => p.name === name);
-      if (saved) setSelected(saved);
+      if (saved) {
+        setSelected(saved);
+        setText(saved.content);
+      }
       setMessage(
         saved?.errors.length
           ? "已保存；配置非法，未激活：" + saved.errors.join("；")
-          : "已保存并校验，需单独激活后生效。",
+          : "已写入配置文件并校验；当前对话仍使用原权限，点击“激活此 Agent”应用新配置。",
       );
     } catch (e) {
       report(e);
@@ -224,12 +233,26 @@ export function AgentPanel({
                   : raw === undefined
                     ? undefined
                     : [];
-                const choices =
+                const available =
                   field === "tools"
                     ? resources?.builtinTools
                     : field === "mcp"
                       ? resources?.mcp
                       : resources?.[field].map((i) => i.name);
+                // Missing references still exist in YAML. Keep them visible so
+                // uninstalling a package/server cannot leave an invisible grant.
+                const choices = [
+                  ...new Set([
+                    ...(available ?? []),
+                    ...(Array.isArray(savedFields?.[field])
+                      ? savedFields[field].filter(
+                          (name): name is string =>
+                            typeof name === "string" && name !== "*",
+                        )
+                      : []),
+                    ...(values ?? []).filter((name) => name !== "*"),
+                  ]),
+                ];
                 return (
                   <fieldset key={field}>
                     <legend>
@@ -276,6 +299,9 @@ export function AgentPanel({
                             }
                           />
                           {name}
+                          {!available?.includes(name)
+                            ? "（未发现，可取消）"
+                            : ""}
                         </label>
                       ))
                     ) : (

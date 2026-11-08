@@ -1,5 +1,47 @@
 # 执行进度
 
+## 0.1.16：Strata 本机模型上下文同步（2026-11-05）
+
+- 只读排查确认 Pi 静态模型配置的窗口为 32,768，而 Strata 同一模型返回 `meta.n_ctx=180224`。CLI 的扩展在进程内刷新了窗口，Desktop 原先读取静态值。
+- Desktop Host 通过 Pi 的公开 Provider 注册更新当前模型窗口，空闲和发送前刷新。仅查询已配置的回环模型列表，精确匹配模型 ID，校验响应大小和窗口值，超时或失败保留当前窗口。请求使用无凭据的读取，拒绝重定向，保留 Pi 的显式模型覆盖及扩展注册优先级。
+- 已通过 npm ci、lint/typecheck、19 项单测、M0/迁移、adapter、源码构建和 11 组 integration。真实窗口专项确认 SDK 与仪表盘展示 180,224、空闲预设切换以及下一轮发送前更新窗口，生成请求保留夹具认证、头和 8,192 输出预算。
+- 源码和直接运行打包 exe 的 6 组专项均通过，包含异常元数据、冷启动回退、显式覆盖和慢速查询期间暂停。打包版真实 SDK/SQLite/PowerShell PTY 探针通过。
+- Windows x64 安装包为 132,580,176 bytes、NotSigned，SHA-256 `173079d0690c84513183733cb6eae1b91cde2576858efd99ebc3d9e13538e65b`。22 个构建文件与打包内容哈希一致。验证范围为直接运行打包程序，现有安装由用户升级。
+
+## 0.1.15：文件自动保存与缺失草稿恢复（2026-11-05）
+
+- 每次文件编辑继续即时持久化草稿，停顿约 500 毫秒后自动保存到磁盘。保留 Ctrl+S、编码和换行、版本校验、同目录任务协调和未完成操作保护。忙时保留草稿并重试，外部变更需显式处理，保存应答不会丢弃更新的编辑。
+- 文件不存在时仍可恢复只读草稿，允许复制或明确放弃。删除项目的草稿确认框可查看草稿，并选择保留草稿后移除项目。重新添加同一目录可找回保留的草稿。活动任务、项目终端和未完成操作仍阻止删除。
+- 文件比较使用只读 Diff，关闭时避免 Monaco 可编辑边栏的迟到回调。正常关闭期间取消初始加载视为退出。隔离离线测试的启动错误写日志并以非零状态结束，避免测试弹出系统错误框。
+- 已通过 npm ci、lint/typecheck、19 项单测、源码构建、11 组 integration 和真实 Electron 编辑器 6 组专项。专项使用临时目录和离线 Provider，覆盖自动保存、忙时重试、并发草稿、外部变化、重启和失效目录移除。
+- 最终直接运行打包 exe 的同组 6 项专项和真实 SDK/SQLite/PowerShell PTY 探针通过。另以临时缺失页面验证离线启动失败写日志并以状态 1 退出。
+- Windows x64 安装包 132,577,218 bytes、NotSigned，SHA-256 `0f7a273aa73e4bdeb5835e9788a421a03cea9148dbc7ac268f221b4ff5b9fe3c`，22 个构建文件与打包内容哈希一致。现有安装保留，安装升级与卸载留待用户操作。
+
+## 0.1.14：终端右键复制清除高亮、无选区粘贴（2026-11-04）
+
+- 终端右键有选区时复制成功后清除原选区；无选区时读取剪贴板并走 xterm 原生 paste。增加选区版本、终端身份/可见性与卸载检查，迟到回复不影响新选区或其他终端；仅终端容器处理此右键行为。
+- 新增受限 terminals.clipboardText：校验活跃终端、恢复/写入状态及 cwd 输入策略，再读取文本；实际输入仍走原 terminals.write。保留换行规范化与 bracketed paste，单次 65524 字符上限为原输入限制预留分隔符，不静默截断。
+- 已通过 lint/typecheck、19 unit、源码 build、11 组 integration、完整 E2E 与新增 7 组终端专项，pageErrors=[]。专项使用真实鼠标、PowerShell 和系统剪贴板，在临时目录/离线 SDK 下覆盖高亮清除、连续相同选区、中文/多行/空剪贴板、终端外不自动粘贴、超长/非法/已关闭请求、退出后复制及原有普通/Git 输入门控。依赖沿用本会话已 npm ci 安装的固定版本。
+- 专项发现 xterm 5.5 在 clearSelection 后再次选择完全相同范围会遗漏 change 通知；现通过鼠标松开后读取公开 getSelection/getSelectionPosition 同步状态，并在切换到可见终端时刷新工具栏。没有改上游模块或开启内部 API。迭代中修正了测试的选区通知等待、自动换行文本定位、滚出可见区域的输出定位与 Git 门控测试顺序，最终 7 组完整通过。
+- 抓到用户报告的完整启动链：electron-vite build → Vite 7.3.1 的网络盘探测 exec("net use") → CMD 解析到 Python Scripts/net.py → Code.exe 打开该文件。按用户要求撤回临时构建包装，dev/build 命令保持原样；经确认源码副本存在且除 shebang 外一致，备份后仅删除用户明确指定的 D:/Python313/Scripts/net.py。现 PowerShell/CMD 均解析到系统 net.exe，net use 正常，原构建和 unit 正常退出；没有修改 PATH、文件关联或相邻插件/全局 Pi。
+- package:win 和最终打包 exe 的 7 组相同专项、真实 SDK/SQLite/PowerShell PTY 探针全部通过，pageErrors=[]。48 个 out/迁移分发文件 SHA 与 10 项生产依赖一致。NSIS 0.1.14 为 132,574,430 bytes、NotSigned，SHA-256 `b0078190cd001276f77fc8a79d58515768d41b5c239e75d651bcd754fa322f18`；见 terminal-actions-artifact.json / terminal-actions-packaged*.json。未安装/卸载；包内文档为构建时快照，当前报告为最终记录。
+
+## 0.1.13：终端选中后右键复制（2026-11-03）
+
+- 终端捕获右键事件，存在 xterm 选区时直接复制；Main 通过受来源与参数校验的 typed clipboard.writeText 写系统剪贴板。支持中文、多行和已退出终端输出，保留选区与“发送到草稿”；无选区不改剪贴板，不向 PTY 写入内容。
+- 新增 test:terminal-copy，真实左键拖选/右键点击、真实 PowerShell 和 Windows 剪贴板，临时 HOME/agentDir/userData/项目、离线 SDK。5 组覆盖深浅主题、中文/多行原生 CRLF、草稿、无选区、跨终端、非法/过长参数与退出后复制，pageErrors=[]。第一次专项因预期 LF 而系统实际使用 Windows CRLF 失败，修正平台换行断言后通过。
+- 已通过 lint/typecheck、19 unit、源码 build、11 组 integration 和完整 E2E（含实际 PTY 输入/Ctrl+C、Monaco、Agent 表单、六种主题尺寸与重启），pageErrors=[]；证据为 terminal-copy-integration.json / terminal-copy-e2e.json，历史证据保留。依赖沿用本会话先前 npm ci 安装/重建结果，依赖版本未改。unit 全部通过且退出码为 0，但 Vite 退出时仍出现此前记录的 close timeout 提示。不改用户配置、全局 PATH/文件关联、相邻插件或全局 Pi。
+- package:win 完成；打包 exe 的相同 5 组终端复制专项及真实 SDK/SQLite/PowerShell PTY 探针通过，pageErrors=[]。48 个分发文件 SHA 与 10 项生产依赖匹配。NSIS 0.1.13 为 132,571,886 bytes、NotSigned，SHA-256 `03bb7c0f1dd8e4a0ac21cdea062fdbd51dd1b673f5af67a97ade99e7ae17d9fe`，见 terminal-copy-artifact.json / terminal-copy-packaged*.json。未安装/卸载；包内文档为打包时快照，当前报告为最终记录。
+
+## 0.1.12：失效能力引用与官方 IDA 状态兼容（2026-11-03）
+
+- 根因：Profile 源定义仍可含卸载后的 MCP 引用；旧表单隐藏未发现项，修改其他选项并不会删除这些隐藏值。新增可取消的失效项，保存后读回实际源内容并明确区分写文件与激活。聊天菜单增加重新加载当前 Agent；旧权限快照继续保留，源定义不一致时提示路径和重载步骤，不自动扩大权限或清理历史。
+- 官方 Hex-Rays ida-mcp 是自行连接的扩展；旧 ida-pro-mcp 不应继续列在直接 MCP 清单。已知 ida-mcp:status-bar 组件通过纯文本主题和合并刷新桥显示启动/就绪/失败，限制输出、去除 ANSI 并释放组件。未知组件仍不执行；不绕过项目授权与 Profile 工具门控。
+- 已通过 npm ci、lint/typecheck、19 unit、M0（含迁移）、adapter、build、11 组 integration、6 组 interface，以及新增 6 组 test:ida-compat：全局/项目源文件真实写回、失效引用取消、重启保留快照、显式重载、扩展工具调用、IDA 异步状态/刷新/失败/清理和未知组件回退。新增专项使用临时 HOME/agentDir/userData/项目和离线 Provider，pageErrors=[]。
+- 不改用户配置、相邻插件或全局 Pi；未连接真实 IDA 或商业模型。安装/卸载、既有登记、完整 SIGKILL 和长期压力覆盖限制继续保留。
+- 源码追加复验：9 组 workspace-improvements、4 组 agent-status 通过，pageErrors=[]；新证据统一保存为 ida-compat-*，历史证据保留。19 unit 首次退出有 Vite close timeout 提示（退出码 0）；加 hanging-process reporter 复跑完整 19 项并正常退出。
+- package:win 完成；最终打包 exe 的 6 组 IDA 专项、11 组 integration 和真实 SDK/SQLite/PowerShell PTY 探针全部通过，pageErrors=[]。48 个 out/迁移分发文件 SHA 与 10 项生产依赖匹配。NSIS 0.1.12 为 132,570,740 bytes、NotSigned，SHA-256 `d4d443b97dba1e4e768d6f2a66e8496dfbc2ab315d8d9ee5dfbb32884c236bd3`；见 ida-compat-artifact.json / ida-compat-packaged*.json。仅直接运行打包 exe，未安装/卸载；包内文档为打包时快照，当前报告为最终记录。
+
 ## 0.1.11：Agent 管理、默认 Agent、文件右键与统一滚动条（2026-11-03）
 
 - Agent 列表与详情分别滚动，外层不再带动两列。底部只编辑系统提示词正文，保留原始 YAML/未知字段；配置源文件在独立只读窗口打开，仅允许已发现的配置，不提供 preload，正文转义并限制 CSP。

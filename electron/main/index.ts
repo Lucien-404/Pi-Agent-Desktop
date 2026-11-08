@@ -15,6 +15,9 @@ else {
   if (!app.requestSingleInstanceLock()) app.quit();
   else
     void app.whenReady().then(async () => {
+      const testWithoutDialogs =
+        process.env.PI_DESKTOP_OFFLINE === "1" &&
+        process.env.PI_DESKTOP_TEST_NO_DIALOG === "1";
       try {
         Menu.setApplicationMenu(null);
         const store = new Storage(app.getPath("userData"));
@@ -71,13 +74,7 @@ else {
           if (quitting) return;
           event.preventDefault();
           void (async () => {
-            if (
-              workspace.runningCount &&
-              !(
-                workspace.offline &&
-                process.env.PI_DESKTOP_TEST_NO_DIALOG === "1"
-              )
-            ) {
+            if (workspace.runningCount && !testWithoutDialogs) {
               const decision = await dialog.showMessageBox(window, {
                 type: "question",
                 message: "Pi 仍有任务正在运行",
@@ -105,17 +102,20 @@ else {
           window.show();
           window.focus();
         });
-        if (process.env.ELECTRON_RENDERER_URL)
-          await window.loadURL(process.env.ELECTRON_RENDERER_URL);
-        else
-          await window.loadFile(
-            join(import.meta.dirname, "../renderer/index.html"),
-          );
+        try {
+          if (process.env.ELECTRON_RENDERER_URL)
+            await window.loadURL(process.env.ELECTRON_RENDERER_URL);
+          else
+            await window.loadFile(
+              join(import.meta.dirname, "../renderer/index.html"),
+            );
+        } catch (error) {
+          if (!quitting && !window.isDestroyed()) throw error;
+        }
       } catch (e) {
-        dialog.showErrorBox(
-          "Pi Desktop 启动失败",
-          e instanceof Error ? e.message : String(e),
-        );
+        const message = e instanceof Error ? e.message : String(e);
+        if (testWithoutDialogs) console.error("Pi Desktop 启动失败", message);
+        else dialog.showErrorBox("Pi Desktop 启动失败", message);
         app.exit(1);
       }
     });

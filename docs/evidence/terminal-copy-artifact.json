@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-03T13:35:52.5999141Z",
+  "version": "0.1.13",
+  "installer": "C:\\Users\\邓康楠\\Desktop\\plugin\\pi-agent-desktop\\release\\Pi Agent Desktop Setup 0.1.13.exe",
+  "bytes": 132571886,
+  "sha256": "03bb7c0f1dd8e4a0ac21cdea062fdbd51dd1b673f5af67a97ade99e7ae17d9fe",
+  "signature": "NotSigned",
+  "lockSha256": "1ace9ab1b6ecfef4f9a3c6fc0b14b0547e2ccd412f07b5025d298d1f3b2fe36e",
+  "distribution": "docs/evidence/terminal-copy-distribution.json",
+  "dependencies": "docs/evidence/terminal-copy-dependencies.json",
+  "tests": [
+    "docs/evidence/terminal-copy-packaged.json",
+    "docs/evidence/terminal-copy-packaged-runtime.json"
+  ],
+  "installed": false
+}

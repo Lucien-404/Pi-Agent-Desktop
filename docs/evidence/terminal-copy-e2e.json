@@ -1,0 +1,21 @@
+{
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\Pi UI 验收 xHD9Nv",
+  "snapshots": [
+    "docs/evidence/screenshots/terminal-copy-1280-800-dark.png",
+    "docs/evidence/screenshots/terminal-copy-1280-800-light.png",
+    "docs/evidence/screenshots/terminal-copy-1440-900-dark.png",
+    "docs/evidence/screenshots/terminal-copy-1440-900-light.png",
+    "docs/evidence/screenshots/terminal-copy-1920-1080-dark.png",
+    "docs/evidence/screenshots/terminal-copy-1920-1080-light.png"
+  ],
+  "monacoSave": true,
+  "conversationSearch": true,
+  "terminalCreated": true,
+  "terminalActualOutput": true,
+  "terminalCtrlC": true,
+  "treePreview": true,
+  "profileForm": true,
+  "toolbarAlignment": true,
+  "restart": true,
+  "pageErrors": []
+}

@@ -1,0 +1,31 @@
+{
+  "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-desktop-sdk-o8uESX",
+  "node": "22.23.2",
+  "bindings": 4,
+  "eventTypes": [
+    "agent_start",
+    "turn_start",
+    "message_start",
+    "message_end",
+    "message_update",
+    "tool_execution_start",
+    "tool_execution_end",
+    "turn_end",
+    "agent_end",
+    "agent_settled"
+  ],
+  "targets": {
+    "user": "before",
+    "assistant": "at/after"
+  },
+  "deniedSideEffects": true,
+  "ui": [
+    "two",
+    true,
+    "answer"
+  ],
+  "persistence": true,
+  "originalBranchesRetained": true,
+  "cancellation": true,
+  "failureAndRetry": true
+}

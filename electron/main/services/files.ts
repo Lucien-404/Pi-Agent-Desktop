@@ -266,6 +266,9 @@ export async function saveProjectFile(
   bom: boolean,
 ) {
   const absolute = await safePath(root, path);
+  const bytes = Buffer.from((bom ? "\uFEFF" : "") + content);
+  if (bytes.length > 2 * 1024 * 1024)
+    throw new AppError("FILE_TOO_LARGE", "文件超过 2 MB，草稿已保留。");
   const before = await readFile(absolute);
   if (hash(before) !== version)
     throw new AppError(
@@ -274,7 +277,7 @@ export async function saveProjectFile(
     );
   const temporary = join(dirname(absolute), `.pi-desktop-${randomUUID()}.tmp`);
   try {
-    await writeFile(temporary, (bom ? "\uFEFF" : "") + content, {
+    await writeFile(temporary, bytes, {
       flag: "wx",
       mode: (await stat(absolute)).mode,
     });
@@ -284,7 +287,13 @@ export async function saveProjectFile(
   } finally {
     await unlink(temporary).catch(() => {});
   }
-  return readProjectFile(root, path);
+  const data = await readProjectFile(root, path);
+  if (data.version !== hash(bytes))
+    throw new AppError(
+      "FILE_CHANGED",
+      "保存后检测到文件再次变化，请比较磁盘内容。",
+    );
+  return data;
 }
 export class FileWatchers {
   private watchers = new Map<string, FSWatcher>();

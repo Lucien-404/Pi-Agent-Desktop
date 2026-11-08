@@ -17,6 +17,7 @@ import { randomUUID } from "node:crypto";
 import { stripVTControlCharacters } from "node:util";
 import { ActivityTracker } from "./activity";
 import { OutputTracker } from "./output-metrics";
+import { IdaStatusWidget } from "./status-widget";
 import { mkdir, open } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
@@ -38,6 +39,7 @@ import {
 } from "./resources";
 import { connectMcp } from "./mcp";
 import { sessionLease, fileFingerprint } from "./lease";
+import { installLocalModelContext } from "./local-model-context";
 
 export type SessionConfig = {
   initialRevision?: number;
@@ -89,6 +91,7 @@ export class PiSession {
   private extensionStatus: Record<string, string> = {};
   private widgets: Record<string, string[]> = {};
   private warnings: string[] = [];
+  private idaWidget?: IdaStatusWidget;
   private warn(message: string) {
     if (!this.warnings.includes(message)) this.warnings.push(message);
     this.warnings = this.warnings.slice(-32);
@@ -214,9 +217,10 @@ export class PiSession {
       const requested = this.config.overrideProfile
         ? (this.config.profile ?? null)
         : branchProfile(clone<Entry[]>(sessionManager.getBranch()));
-      let profile = requested
+      const sourceProfile = requested
         ? catalog.discovery.agents.find((p) => p.name === requested)
         : null;
+      let profile = sourceProfile;
       if (requested && !profile)
         throw new AppError(
           "PROFILE_INVALID",
@@ -252,6 +256,23 @@ export class PiSession {
               "会话中的 Agent 权限快照非法",
             );
           profile = parsed.profile;
+          const fields = [
+            "tools",
+            "skills",
+            "extensions",
+            "mcp",
+            "history",
+            "model",
+            "thinking",
+            "systemPrompt",
+          ] as const;
+          if (
+            JSON.stringify(fields.map((key) => profile?.[key])) !==
+            JSON.stringify(fields.map((key) => sourceProfile?.[key]))
+          )
+            this.warn(
+              `Agent ${requested} 的配置文件已变化（${sourceProfile?.filePath}）；当前对话仍使用保存的权限快照。在 Agent 菜单选择“重新加载当前 Agent 配置”后生效。`,
+            );
         }
       }
       const selected = selectResources(profile ?? null, catalog.resources);
@@ -266,7 +287,14 @@ export class PiSession {
           "请先在项目设置中授权执行项目能力",
         );
       this.mcp = await connectMcp(catalog.mcpConfig, selected.mcp, cwd);
-      for (const warning of this.mcp.warnings) this.warn(warning);
+      for (const warning of this.mcp.warnings)
+        this.warn(
+          `${warning} Agent ${requested} 配置来源：${sourceProfile?.filePath ?? "默认 Pi"}。${
+            profile !== sourceProfile
+              ? "当前使用对话保存的权限快照；修改源文件后，需重新激活此 Agent。"
+              : "请在 Agent 管理的 MCP 服务中取消已卸载的引用，保存并重新激活。"
+          }`,
+        );
       const settingsManager = SettingsManager.inMemory({
         compaction: {
           enabled: false,
@@ -296,6 +324,11 @@ export class PiSession {
       });
       const infrastructure = (pi: ExtensionAPI) => {
         this.pi = pi;
+        if (!this.config.offline)
+          installLocalModelContext(pi, modelRuntime, (model) => {
+            if (!this.disposed && this.runtime && this.session.model === model)
+              this.sendEvent("snapshot", this.snapshot());
+          });
         const denied = catalog.resources.skills
           .filter((s) => !selected.skillPaths.includes(s.path))
           .map((s) => resolve(s.path).toLowerCase());
@@ -451,6 +484,8 @@ export class PiSession {
   }
   private async bind(session: AgentSession) {
     this.unsubscribe?.();
+    this.idaWidget?.dispose();
+    this.idaWidget = undefined;
     const unsupported = () => {
       throw new AppError(
         "RUNTIME_INCOMPATIBLE",
@@ -487,6 +522,27 @@ export class PiSession {
         this.publishStatus();
       },
       setWidget: (key, content) => {
+        if (this.disposed) return;
+        if (key === "ida-mcp:status-bar") {
+          this.idaWidget?.dispose();
+          this.idaWidget = undefined;
+          if (typeof content === "function") {
+            this.idaWidget = new IdaStatusWidget(
+              (lines) => {
+                if (this.disposed) return;
+                if (lines?.length) this.widgets[key] = lines;
+                else delete this.widgets[key];
+                this.sendEvent("widget", { key, lines });
+              },
+              () =>
+                this.warn(
+                  `扩展状态 ${key} 无法转换为桌面文本；Agent 与工具仍可使用。`,
+                ),
+            );
+            this.idaWidget.mount(content);
+            return;
+          }
+        }
         if (typeof content === "function") {
           this.warn(
             `扩展的终端状态组件 ${key} 无法在桌面显示；Agent 与工具仍可使用。`,
@@ -819,6 +875,8 @@ export class PiSession {
   }
   async dispose() {
     this.disposed = true;
+    this.idaWidget?.dispose();
+    this.idaWidget = undefined;
     clearTimeout(this.timer);
     clearTimeout(this.streamTimer);
     for (const p of this.uiPending.values()) p(null);

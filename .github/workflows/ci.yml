@@ -24,6 +24,10 @@ jobs:
       - run: npm run test:optimization
       - run: npm run test:desktop-updates
       - run: npm run test:agent-status
+      - run: npm run test:ida-compat
+      - run: npm run test:terminal-copy
+      - run: npm run test:editor-autosave
+      - run: npm run test:local-model-context
       - run: npm run test:e2e
       - run: node scripts/recovery.mjs
       - run: node scripts/lifecycle.mjs
