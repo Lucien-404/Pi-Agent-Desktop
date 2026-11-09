@@ -198,6 +198,116 @@ try {
       assert.equal(moved.snapshot.thinking, options.thinking);
     },
   );
+  await check(
+    "model-less Agents inherit the desktop default across Host replacement",
+    async () => {
+      const profiles = join(project.path, ".pi", "profiles");
+      await mkdir(profiles, { recursive: true });
+      for (const [name, model] of [
+        ["InheritedModel", ""],
+        ["BlankModel", "model:\n"],
+        ["EmptyModel", 'model: ""\n'],
+        ["PinnedModel", "model: desktop-offline/faux-1\n"],
+        ["UnavailableModel", "model: desktop-offline/not-found\n"],
+      ]) {
+        await writeFile(
+          join(profiles, name + ".md"),
+          `---\nname: ${name}\ndescription: Model selection regression\nhistory: private\ntools: []\nskills: []\nextensions: []\nmcp: []\n${model}---\nModel selection fixture`,
+        );
+      }
+      const create = (title) =>
+        call("conversations.create", { projectId: project.id, title });
+      const opened = await create("Agent 默认模型");
+      const id = opened.conversation.id;
+      const activate = async (name) => {
+        const { revision } = await call("host.snapshot", {
+          conversationId: id,
+        });
+        return call("profiles.activate", {
+          conversationId: id,
+          name,
+          expectedRevision: revision,
+        });
+      };
+      const readEntries = async (snapshot) =>
+        (await readFile(snapshot.sessionFile, "utf8"))
+          .trim()
+          .split("\n")
+          .map(JSON.parse);
+      const boundary = async (snapshot) =>
+        (await readEntries(snapshot)).findLast(
+          (entry) => entry.customType === "agent-profile-state",
+        ).data;
+      const baseline = { provider: "desktop-offline", id: "faux-1" };
+      const preference = { provider: "desktop-offline", id: "faux-2" };
+      const older = await activate("InheritedModel");
+      const original = await boundary(older);
+      assert.deepEqual(older.model, baseline);
+      assert.equal(original.original.modelId, baseline.id);
+      await call("settings.save", { settings: { defaultModel: preference } });
+
+      const inherited = await activate("InheritedModel");
+      assert.notEqual(inherited.generation, older.generation);
+      assert.deepEqual(inherited.model, preference);
+      const saved = await boundary(inherited);
+      assert.equal(saved.profile.model, undefined);
+      assert.equal(saved.contextKey, original.contextKey);
+      assert.deepEqual(saved.original, original.original);
+      assert.deepEqual((await activate("PinnedModel")).model, baseline);
+      assert.deepEqual((await activate("BlankModel")).model, preference);
+      assert.deepEqual((await activate("EmptyModel")).model, preference);
+      await call("chat.send", {
+        conversationId: id,
+        text: "VERIFY_INHERITED_MODEL",
+      });
+      const answered = await settled(id);
+      const entries = await readEntries(answered);
+      assert.equal(
+        entries.findLast((entry) => entry.message?.role === "assistant").message
+          .model,
+        preference.id,
+      );
+      await writeFile(answered.sessionFile, "\n", { flag: "a" });
+      const reopened = await call("conversations.open", { conversationId: id });
+      assert.notEqual(reopened.generation, answered.generation);
+      assert.deepEqual(reopened.model, preference);
+      await assert.rejects(activate("UnavailableModel"), /not-found/);
+      const rolledBack = await call("host.snapshot", { conversationId: id });
+      assert.equal(rolledBack.profile, "EmptyModel");
+      assert.deepEqual(rolledBack.model, preference);
+      assert.deepEqual(await call("recovery.list"), []);
+
+      await call("settings.save", {
+        settings: { defaultAgent: { name: "PinnedModel" } },
+      });
+      assert.deepEqual(
+        (await create("显式模型默认 Agent")).snapshot.model,
+        baseline,
+      );
+      await call("settings.save", {
+        settings: { defaultAgent: { name: "BlankModel" } },
+      });
+      assert.deepEqual(
+        (await create("空模型默认 Agent")).snapshot.model,
+        preference,
+      );
+      await call("settings.save", {
+        settings: {
+          defaultAgent: null,
+          defaultModel: { provider: "missing", id: "missing" },
+        },
+      });
+      const fallback = await activate("InheritedModel");
+      assert.deepEqual(fallback.model, baseline);
+      assert(
+        fallback.warnings.some((warning) =>
+          warning.includes("默认模型当前不可用"),
+        ),
+      );
+      await call("settings.save", { settings: { defaultModel: null } });
+      assert.deepEqual((await activate("BlankModel")).model, baseline);
+    },
+  );
   await check("M3 file conflict and BOM / CRLF preservation", async () => {
     const file = await call("files.read", {
       projectId: project.id,

@@ -3,10 +3,10 @@ import { viewProfileSource } from "./profile-source";
 import { existsSync } from "node:fs";
 import {
   stat,
+  lstat,
   realpath,
   mkdir,
   readFile,
-  writeFile,
   rename,
   copyFile,
   open,
@@ -14,7 +14,14 @@ import {
   unlink,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve, relative, isAbsolute, basename } from "node:path";
+import {
+  join,
+  resolve,
+  relative,
+  isAbsolute,
+  basename,
+  dirname,
+} from "node:path";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
@@ -71,6 +78,23 @@ const fileAccessError = (error: unknown): never => {
   throw error;
 };
 type Catalog = { profiles: ProfileItem[]; resources: Resources };
+type HostCatalog = Catalog & {
+  globalDir: string;
+  projectDir: string | null;
+  definitions: Pick<ProfileItem, "name" | "filePath" | "source">[];
+  draft?: { name?: string; errors: string[] };
+};
+
+async function profileVersion(path: string) {
+  try {
+    if (!(await lstat(path)).isFile())
+      throw new AppError("CAPABILITY_DENIED", "只能保存普通 Agent 配置文件");
+    return hash(await readFile(path));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw error;
+  }
+}
 export class Workspace {
   private metrics = new ResourceMetrics();
   readonly coordinator = new Coordinator();
@@ -88,6 +112,7 @@ export class Workspace {
   private runs = new Map<string, Promise<void>>();
   private requests = new Map<string, Promise<unknown>>();
   private fileSaves = new Set<Promise<unknown>>();
+  private profileSaving = false;
   private preparing = new Map<string, Promise<void>>();
   private syncing = new Map<string, Promise<void>>();
   private scanned = new Set<string>();
@@ -160,13 +185,18 @@ export class Workspace {
   private catalog(projectId: string): Promise<Catalog> {
     const pending = this.catalogs.get(projectId);
     if (pending) return pending;
-    const query = this.readCatalog(projectId).finally(() => {
-      this.catalogs.delete(projectId);
-    });
+    const query = this.readCatalog(projectId)
+      .then(({ profiles, resources }) => ({ profiles, resources }))
+      .finally(() => {
+        this.catalogs.delete(projectId);
+      });
     this.catalogs.set(projectId, query);
     return query;
   }
-  private async readCatalog(projectId: string): Promise<Catalog> {
+  private async readCatalog(
+    projectId: string,
+    content?: string,
+  ): Promise<HostCatalog> {
     const project = this.store.project(projectId);
     const active = this.store
       .conversations(projectId)
@@ -182,13 +212,196 @@ export class Workspace {
         () => {},
       );
     try {
-      return await host.call<Catalog>("catalog", {
+      return await host.call<HostCatalog>("catalog", {
         cwd: project.path,
         agentDir: this.agentDir,
         trusted: project.trusted,
+        content,
       });
     } finally {
       if (!active) await host.close();
+    }
+  }
+  private async saveProfile(
+    projectId: string,
+    path: string,
+    content: string,
+    expectedVersion: string,
+    requestedScope?: ProfileItem["source"],
+  ) {
+    const project = this.store.project(projectId);
+    await this.assertWrite(projectId);
+    return this.coordinator.run(project.path, "保存 Agent 配置", async () => {
+      const catalog = await this.readCatalog(projectId, content);
+      const existing = isAbsolute(path)
+        ? catalog.profiles.find((item) => item.filePath === path)
+        : undefined;
+      if (isAbsolute(path) && !existing)
+        throw new AppError("CAPABILITY_DENIED", "只能保存发现的配置文件");
+      const scope = requestedScope ?? existing?.source ?? "project";
+      const moving = existing && existing.source !== scope;
+      const projectDir =
+        catalog.projectDir ?? join(project.path, ".pi", "profiles");
+      const directory = scope === "user" ? catalog.globalDir : projectDir;
+      const owner = (source: ProfileItem["source"]) =>
+        source === "user" ? this.agentDir : dirname(dirname(projectDir));
+      const draft = catalog.draft;
+      if (moving && (!draft?.name || draft.errors.length))
+        throw new AppError(
+          "PROFILE_INVALID",
+          "请先修复配置再切换作用域：" + (draft?.errors.join("；") ?? ""),
+        );
+      const fileName =
+        moving && draft?.name ? draft.name + ".md" : basename(path);
+      if (
+        (!existing || moving) &&
+        ((!existing && fileName !== path) ||
+          !/^[\w\u4e00-\u9fff.-]+\.md$/.test(fileName) ||
+          /^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(fileName))
+      )
+        throw new AppError("INVALID_NAME", "配置文件名非法");
+      const destination =
+        existing && !moving ? path : join(directory, fileName);
+      if ((!existing || moving) && draft?.name) {
+        const name = draft.name;
+        if (
+          catalog.definitions.some(
+            (item) =>
+              item.filePath !== existing?.filePath &&
+              !(expectedVersion && !moving && item.filePath === destination) &&
+              item.name === name &&
+              (item.source === scope || scope === "user"),
+          )
+        )
+          throw new AppError("FILE_EXISTS", "已有同名 Agent，请先更改名称。");
+      }
+
+      const owners = new Set([owner(scope), owner(existing?.source ?? scope)]);
+      const locked = new Set([canonicalPath(project.path)]);
+      const releases: (() => void)[] = [];
+      try {
+        for (const root of owners) {
+          if (root === this.agentDir) await mkdir(root, { recursive: true });
+          const key = canonicalPath(root);
+          if (locked.has(key)) continue;
+          releases.push(this.coordinator.acquire(root, "保存 Agent 配置"));
+          locked.add(key);
+        }
+        const source = existing
+          ? await safePath(
+              owner(existing.source),
+              relative(owner(existing.source), path),
+            )
+          : undefined;
+        const target =
+          existing && !moving
+            ? source!
+            : await safePath(owner(scope), relative(owner(scope), destination));
+        const assertVersion = async () => {
+          const version = await profileVersion(source ?? target);
+          if (!source && !expectedVersion && version)
+            throw new AppError(
+              "FILE_EXISTS",
+              "目标配置文件已存在，请更改名称。",
+            );
+          if (version !== expectedVersion)
+            throw new AppError("FILE_CHANGED", "配置被外部修改，请重新读取");
+          this.assertProfileFilesClean(projectId, [
+            target,
+            ...(source ? [source] : []),
+          ]);
+        };
+        await assertVersion();
+        await mkdir(dirname(target), { recursive: true });
+        const temporary = target + "." + randomUUID() + ".tmp";
+        const handle = await open(temporary, "wx");
+        try {
+          try {
+            await handle.writeFile(content);
+            await handle.sync();
+          } finally {
+            await handle.close();
+          }
+          await assertVersion();
+          if (!moving && expectedVersion) {
+            await rename(temporary, target);
+          } else {
+            await link(temporary, target).catch(
+              (error: NodeJS.ErrnoException) => {
+                if (error.code === "EEXIST")
+                  throw new AppError(
+                    "FILE_EXISTS",
+                    "目标配置文件已存在，请更改名称。",
+                  );
+                throw error;
+              },
+            );
+            if (source) {
+              try {
+                await assertVersion();
+                await unlink(source);
+              } catch (error) {
+                // Keep the source if removal fails. Remove only our own publication.
+                if ((await profileVersion(target)) === hash(content))
+                  await unlink(target);
+                throw error;
+              }
+            }
+          }
+        } finally {
+          await unlink(temporary).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== "ENOENT") throw error;
+          });
+        }
+      } finally {
+        for (const release of releases.reverse()) release();
+      }
+      const updated = await this.readCatalog(projectId);
+      const saved = updated.profiles.find(
+        (item) => item.filePath === destination,
+      );
+      return {
+        profiles: updated.profiles,
+        resources: updated.resources,
+        saved,
+      };
+    });
+  }
+  private assertProfileFilesClean(projectId: string, paths: string[]) {
+    const pathKey = (path: string) =>
+      process.platform === "win32" ? path.toLowerCase() : path;
+    const keys = paths.map(pathKey);
+    for (const project of this.store.projects()) {
+      if (!existsSync(project.path)) continue;
+      const root = canonicalPath(project.path);
+      if (
+        Object.keys(this.editorDrafts(project.id)).some((draft) =>
+          keys.includes(pathKey(resolve(root, draft))),
+        )
+      )
+        throw new AppError(
+          "UNSAVED_BUFFERS",
+          "Agent 配置有未保存的文件草稿，请先处理。",
+        );
+      if (project.id === projectId) continue;
+      if (
+        keys.some((key) => {
+          const rel = relative(root, key);
+          return (
+            !isAbsolute(rel) &&
+            rel !== ".." &&
+            !rel.startsWith("../") &&
+            !rel.startsWith("..\\")
+          );
+        }) &&
+        this.store
+          .journals()
+          .some((journal) => journal.projectId === project.id)
+      )
+        throw new AppError(
+          "RECOVERY_REQUIRED",
+          "配置所在项目有未完成的恢复操作。",
+        );
     }
   }
   private async getHost(
@@ -271,14 +484,7 @@ export class Workspace {
           ...(defaultAgent
             ? { profile: defaultAgent.name, overrideProfile: true }
             : {}),
-          ...(applyDefaults
-            ? {
-                defaultModel:
-                  this.store.settings<{
-                    defaultModel?: { provider: string; id: string } | null;
-                  }>().defaultModel ?? undefined,
-              }
-            : {}),
+          ...(applyDefaults ? { defaultModel: this.defaultModel() } : {}),
           ...(repair
             ? {
                 sessionFile: repair.file,
@@ -574,6 +780,13 @@ export class Workspace {
     if (expected !== undefined && snapshot.revision !== expected)
       throw new AppError("STALE_REVISION", "对话已变化，请刷新后重试");
   }
+  private defaultModel() {
+    return (
+      this.store.settings<{
+        defaultModel?: { provider: string; id: string } | null;
+      }>().defaultModel ?? undefined
+    );
+  }
   private async replaceProfile(
     id: string,
     name: string | null,
@@ -618,6 +831,7 @@ export class Workspace {
           profile: name,
           model: source.model,
           thinking: source.thinking,
+          defaultModel: name ? this.defaultModel() : undefined,
         });
         const result = await next.refresh();
         if (result.profile !== name)
@@ -1432,41 +1646,26 @@ export class Workspace {
           p.expectedRevision,
         );
       case "profiles.save": {
-        const project = this.store.project(projectId);
-        await this.assertWrite(projectId);
-        return this.coordinator.run(
-          project.path,
-          "保存 Agent 配置",
-          async () => {
-            const scope =
-              p.scope === "user"
-                ? join(this.agentDir, "profiles")
-                : join(project.path, ".pi/profiles");
-            await mkdir(scope, { recursive: true });
-            const name = String(p.path);
-            let path: string;
-            if (resolve(name) === name) {
-              const catalog = await this.catalog(projectId);
-              if (!catalog.profiles.some((a) => a.filePath === name))
-                throw new AppError(
-                  "CAPABILITY_DENIED",
-                  "只能保存发现的配置文件",
-                );
-              path = name;
-            } else {
-              if (!/^[\w\u4e00-\u9fff.-]+\.md$/.test(name))
-                throw new Error("配置文件名非法");
-              path = join(scope, name);
-            }
-            const previous = existsSync(path) ? hash(await readFile(path)) : "";
-            if (previous !== (p.expectedVersion ?? ""))
-              throw new AppError("FILE_CHANGED", "配置被外部修改，请重新读取");
-            const temporary = path + "." + randomUUID() + ".tmp";
-            await writeFile(temporary, String(p.content), { flag: "wx" });
-            await rename(temporary, path);
-            return this.catalog(projectId);
-          },
+        if (this.profileSaving)
+          throw new AppError(
+            "PROJECT_BUSY",
+            "另一个 Agent 配置正在保存，请稍后重试。",
+          );
+        this.profileSaving = true;
+        const save = this.saveProfile(
+          projectId,
+          String(p.path),
+          String(p.content),
+          String(p.expectedVersion ?? ""),
+          p.scope as ProfileItem["source"] | undefined,
         );
+        this.fileSaves.add(save);
+        try {
+          return await save;
+        } finally {
+          this.profileSaving = false;
+          this.fileSaves.delete(save);
+        }
       }
       case "files.list":
         return listFiles(this.store.project(projectId).path, String(p.path));

@@ -238,6 +238,9 @@ try {
       assert(snap.tools.includes("read"));
       assert(snap.tools.includes("mcp__healthy__probe"));
       await page.reload();
+      await page.waitForFunction(
+        () => document.querySelector('[aria-label="Agent"]')?.value === "Unrestricted",
+      );
       await page.getByTitle("设置", { exact: true }).click();
       await page
         .getByRole("button", { name: "Agent 管理", exact: true })
@@ -279,7 +282,7 @@ try {
     async () => {
       await page.reload();
       await page.waitForFunction(
-        () => !document.querySelector('[aria-label="模型"]')?.disabled,
+        () => document.querySelector('[aria-label="模型"]')?.disabled === false,
       );
       snap = await call("host.snapshot", { conversationId: conversation.id });
       const alternate = snap.models.find((m) => m.id !== snap.model.id);
@@ -326,7 +329,7 @@ try {
       await app.close();
       await launch();
       await page.waitForFunction(
-        () => !document.querySelector('[aria-label="模型"]')?.disabled,
+        () => document.querySelector('[aria-label="模型"]')?.disabled === false,
       );
       snap = await call("host.snapshot", { conversationId: conversation.id });
       assert.deepEqual(snap.model, defaultModel);

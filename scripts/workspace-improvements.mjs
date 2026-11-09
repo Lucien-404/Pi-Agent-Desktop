@@ -6,6 +6,7 @@ import {
   readFile,
   stat,
   symlink,
+  unlink,
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -37,6 +38,7 @@ const checks = [],
   errors = [],
   screenshots = [];
 const suffix = process.env.PI_DESKTOP_EXE ? "-packaged" : "";
+const evidenceDir = process.env.PI_DESKTOP_EVIDENCE_DIR ?? "docs/evidence";
 async function launch() {
   app = await electron.launch({
     ...(process.env.PI_DESKTOP_EXE
@@ -69,7 +71,11 @@ async function check(name, fn) {
   console.log("PASS", name);
 }
 async function shot(name) {
-  const path = `docs/evidence/screenshots/workspace-improvements${suffix}-${name}.png`;
+  const path = join(
+    evidenceDir,
+    "screenshots",
+    `workspace-improvements${suffix}-${name}.png`,
+  );
   await page.screenshot({ path });
   screenshots.push(path);
 }
@@ -101,7 +107,7 @@ async function rename(target, name) {
   await page.getByRole("button", { name: "确定", exact: true }).click();
   await page.locator("dialog").waitFor({ state: "hidden" });
 }
-await mkdir("docs/evidence/screenshots", { recursive: true });
+await mkdir(join(evidenceDir, "screenshots"), { recursive: true });
 await launch();
 try {
   project = await call("projects.add", { path: cwd, trusted: true });
@@ -158,7 +164,23 @@ try {
         await page.getByLabel("系统提示词", { exact: true }).inputValue(),
         "原系统提示词\n",
       );
-      await page.getByLabel("系统提示词", { exact: true }).fill(prompt);
+      const promptEditor = page.getByLabel("系统提示词", { exact: true });
+      await promptEditor.fill(prompt);
+      assert(
+        await promptEditor.evaluate((editor) => {
+          const { outlineWidth, outlineOffset, outlineStyle } =
+            getComputedStyle(editor);
+          return (
+            document.activeElement === editor &&
+            outlineStyle === "solid" &&
+            editor.getBoundingClientRect().left -
+              Number.parseFloat(outlineWidth) -
+              Number.parseFloat(outlineOffset) >=
+              editor.closest("section").getBoundingClientRect().left
+          );
+        }),
+        "The scroll container must leave space for the entire focus outline.",
+      );
       await page
         .getByRole("button", { name: "保存并校验", exact: true })
         .click();
@@ -170,8 +192,9 @@ try {
         .waitFor();
       assert.equal(
         await readFile(join(profilesDir, "agent-00.md"), "utf8"),
-        original.slice(0, original.indexOf("原系统提示词")) + prompt,
+        original.slice(0, original.indexOf("原系统提示词")) + "\n" + prompt,
       );
+      assert.equal(await promptEditor.inputValue(), prompt);
       await shot("agents");
     },
   );
@@ -215,6 +238,126 @@ try {
           path: join(cwd, "existing.txt"),
         }),
         /只能查看/,
+      );
+      await page.getByLabel("关闭对话框").click();
+    },
+  );
+  await check(
+    "Agent scope changes move the file without overwriting conflicts or stale edits",
+    async () => {
+      await page.getByTitle("设置", { exact: true }).click();
+      await page
+        .getByRole("button", { name: "Agent 管理", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "＋ 新建 Agent", exact: true })
+        .click();
+      const scope = page.getByLabel("作用域", { exact: true });
+      const description = page.getByLabel("描述", { exact: true });
+      const prompt = page.getByLabel("系统提示词", { exact: true });
+      const save = page.getByRole("button", {
+        name: "保存并校验",
+        exact: true,
+      });
+      const name = "scope-test";
+      const file = name + ".md";
+      const userFile = join(agentDir, "profiles", file);
+      const projectFile = join(profilesDir, file);
+      const otherDir = join(root, "其他项目");
+      await mkdir(otherDir);
+      const other = await call("projects.add", {
+        path: otherDir,
+        trusted: true,
+      });
+      const catalog = (projectId = project.id) =>
+        call("profiles.list", { projectId });
+      const missing = (path) => assert.rejects(stat(path), { code: "ENOENT" });
+
+      assert.equal(await scope.inputValue(), "project");
+      await scope.selectOption("user");
+      await page.getByLabel("名称", { exact: true }).fill(name);
+      await description.fill("全局测试：描述");
+      await prompt.fill("第一行\n\n第二段");
+      await save.click();
+      await page.getByText(userFile, { exact: true }).waitFor();
+      assert.equal(await description.inputValue(), "全局测试：描述");
+      assert.equal(await prompt.inputValue(), "第一行\n\n第二段");
+      assert.match(
+        await readFile(userFile, "utf8"),
+        /\n---\n\n第一行\n\n第二段$/,
+      );
+      await missing(projectFile);
+      assert(
+        (await catalog(other.id)).profiles.some((item) => item.name === name),
+      );
+      assert.deepEqual((await catalog()).resources.builtinTools, [
+        "read",
+        "bash",
+        "edit",
+        "write",
+        "find",
+        "grep",
+        "ls",
+        "powershell",
+      ]);
+
+      await scope.selectOption("project");
+      assert(
+        await page.getByRole("button", { name: "激活此 Agent" }).isDisabled(),
+      );
+      await description.fill("当前项目描述");
+      await save.click();
+      await page.getByText(projectFile, { exact: true }).waitFor();
+      const moved = await readFile(projectFile, "utf8");
+      assert.match(moved, /^description: 当前项目描述$/m);
+      await missing(userFile);
+      assert(
+        !(await catalog(other.id)).profiles.some((item) => item.name === name),
+      );
+      const selected = (await catalog()).profiles.find(
+        (item) => item.name === name,
+      );
+      const move = (version) =>
+        call("profiles.save", {
+          projectId: project.id,
+          path: projectFile,
+          content: moved,
+          expectedVersion: version,
+          scope: "user",
+        });
+      const conflict = join(agentDir, "profiles", "different-filename.md");
+      await writeFile(conflict, moved);
+      await assert.rejects(move(selected.version), /已有同名 Agent/);
+      assert.equal(await readFile(conflict, "utf8"), moved);
+      await unlink(conflict);
+      await writeFile(userFile, moved.replace(name, "different-name"));
+      await assert.rejects(move(selected.version), /目标配置文件已存在/);
+      assert.match(await readFile(userFile, "utf8"), /name: different-name/);
+      assert.equal(await readFile(projectFile, "utf8"), moved);
+      await unlink(userFile);
+      const external = moved + "\n外部改写";
+      await writeFile(projectFile, external);
+      await assert.rejects(move(selected.version), /配置被外部修改/);
+      assert.equal(await readFile(projectFile, "utf8"), external);
+      await missing(userFile);
+      await writeFile(projectFile, moved);
+      const buffer = {
+        projectId: project.id,
+        path: join(".pi", "profiles", file),
+      };
+      await call("files.buffer", { ...buffer, dirty: true, content: external });
+      await assert.rejects(move(selected.version), /未保存的文件草稿/);
+      assert.equal(await readFile(projectFile, "utf8"), moved);
+      await missing(userFile);
+      await call("files.buffer", { ...buffer, dirty: false });
+
+      await scope.selectOption("user");
+      await save.click();
+      await page.getByText(userFile, { exact: true }).waitFor();
+      assert.equal(await readFile(userFile, "utf8"), moved);
+      await missing(projectFile);
+      assert(
+        (await catalog(other.id)).profiles.some((item) => item.name === name),
       );
       await page.getByLabel("关闭对话框").click();
     },
@@ -651,7 +794,7 @@ try {
   );
   assert.deepEqual(errors, []);
   await writeFile(
-    `docs/evidence/workspace-improvements${suffix}.json`,
+    join(evidenceDir, `workspace-improvements${suffix}.json`),
     JSON.stringify(
       {
         date: new Date().toISOString(),

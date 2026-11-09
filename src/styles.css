@@ -1657,7 +1657,11 @@ dd {
   padding-bottom: 12px;
 }
 .agents-content .agent-panel > section {
+  padding-left: 4px;
   padding-right: 8px;
+}
+.settings-panel .agent-fields select {
+  margin-left: 0;
 }
 .settings-panel select {
   margin-left: 16px;

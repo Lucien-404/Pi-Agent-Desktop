@@ -8,9 +8,21 @@ import { hasProfileHistory } from "./context-manager";
 import { ProfileRuntime } from "./profile-runtime";
 import { openAgentSelector } from "./ui/agent-selector";
 import { readPersistedState, STATE_ENTRY_TYPE } from './agent-state';
+import type { AgentProfile } from "./profile";
 export type { AgentProfileCapabilityGate, CapabilityOwner } from "./profile-runtime";
 
-export default function agentProfileManager(pi: ExtensionAPI, desktop?: { target: string | null; skills: import('@earendil-works/pi-coding-agent').Skill[];mcpServers?:string[];snapshot?:import('./profile').AgentProfile;forceActivate?:boolean }): void {
+type ModelSelection = { provider: string; id: string };
+type DesktopProfileOptions = {
+  target: string | null;
+  skills: import("@earendil-works/pi-coding-agent").Skill[];
+  mcpServers?: string[];
+  snapshot?: AgentProfile;
+  forceActivate?: boolean;
+  defaultModel?: ModelSelection;
+  restoredModel?: ModelSelection;
+};
+
+export default function agentProfileManager(pi: ExtensionAPI, desktop?: DesktopProfileOptions): void {
   const manager = new AgentManager(pi,desktop?.mcpServers);
   const runtime = new ProfileRuntime(pi, manager,!!desktop);
   const globals = globalThis as unknown as Record<string, unknown>;
@@ -22,7 +34,21 @@ export default function agentProfileManager(pi: ExtensionAPI, desktop?: { target
     manager.setLoadedSkillNames(desktop.skills.map(s => s.name));
     const entry = ctx.sessionManager.getBranch().findLast(e => e.type === 'custom' && e.customType === STATE_ENTRY_TYPE);
     const previous = entry?.type === 'custom' ? readPersistedState(entry.data) : undefined;
-    if (!desktop.forceActivate&&(previous?.currentAgent ?? null) === desktop.target) return runtime.restore(ctx,desktop.snapshot);
+    let inheritedModel: string | undefined;
+    if (desktop.target !== null && !desktop.snapshot?.model && (desktop.defaultModel || desktop.restoredModel)) {
+      const availableModels = ctx.modelRegistry.getAvailable();
+      const available = (selection: ModelSelection | undefined) =>
+        selection && availableModels.find(
+          (model) => model.provider === selection.provider && model.id === selection.id,
+        );
+      const configured = available(desktop.defaultModel);
+      if (desktop.defaultModel && !configured) {
+        ctx.ui.notify("默认模型当前不可用，将使用会话中可用的模型。请检查模型配置或重新选择默认模型。", "warning");
+      }
+      const selected = configured ?? available(desktop.restoredModel);
+      if (selected) inheritedModel = `${selected.provider}/${selected.id}`;
+    }
+    if (!desktop.forceActivate&&(previous?.currentAgent ?? null) === desktop.target) return runtime.restore(ctx,desktop.snapshot,inheritedModel);
     manager.load(ctx.cwd);
     manager.state.setOriginal(previous?.original ?? null);
     if (desktop.target === null) {
@@ -30,7 +56,7 @@ export default function agentProfileManager(pi: ExtensionAPI, desktop?: { target
       pi.appendEntry(STATE_ENTRY_TYPE, manager.state.toPersisted());
       await runtime.restore(ctx);
     } else {
-      const result = await manager.activate(desktop.target, ctx, new Set(desktop.skills.map(s => s.name)));
+      const result = await manager.activate(desktop.target, ctx, new Set(desktop.skills.map(s => s.name)), inheritedModel);
       if (!result.ok) { pi.setActiveTools([]); throw new Error(result.message); }
       runtime.enforce(ctx);
     }

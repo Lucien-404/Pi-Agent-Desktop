@@ -519,7 +519,7 @@ export type ProfileItem = {
   name: string;
   description?: string;
   filePath: string;
-  source: string;
+  source: "user" | "project";
   errors: string[];
   content: string;
   version: string;

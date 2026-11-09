@@ -84,12 +84,12 @@ export class ProfileRuntime {
     if (this.manager.getCurrentProfile() || this.manager.isRecovering() || hasProfileHistory(ctx.sessionManager.getBranch())) this.boundary.attach(ctx);
   }
 
-  async restore(ctx: ExtensionContext,snapshot?: import('./profile').AgentProfile): Promise<void> {
+  async restore(ctx: ExtensionContext,snapshot?: import('./profile').AgentProfile,inheritedModel?: string): Promise<void> {
     this.resetRun();
     this.baseOptions = undefined;
     const discovery=this.manager.load(ctx.cwd);
     if(snapshot)this.manager.state.setDiscovery({...discovery,agents:discovery.agents.map(p=>p.name===snapshot.name?snapshot:p)});
-    try { await this.manager.restoreFromSession(ctx); }
+    try { await this.manager.restoreFromSession(ctx, inheritedModel); }
     finally { this.enforce(ctx); }
   }
 

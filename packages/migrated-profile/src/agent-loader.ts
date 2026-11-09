@@ -315,6 +315,9 @@ export function discoverAgents(cwd: string): AgentDiscovery {
   return {
     agents: Array.from(agentMap.values()),
     invalid,
+    definitions: [...globalEntries, ...projectEntries].map(
+      ({ name, filePath, source }) => ({ name, filePath, source }),
+    ),
     globalDir,
     projectDir,
   };

@@ -33,7 +33,7 @@ const loadProfileLoader = () =>
       content: string,
       path: string,
       source: "user" | "project",
-    ): { profile?: AgentProfile; errors: string[] };
+    ): { name?: string; profile?: AgentProfile; errors: string[] };
   }>(join(profileRoot, "src/agent-loader.ts"));
 let loaderPromise: ReturnType<typeof loadProfileLoader> | undefined;
 export function profileLoader() {
@@ -52,6 +52,8 @@ const loadProfilePlugin = () =>
         mcpServers?: string[];
         snapshot?: AgentProfile;
         forceActivate?: boolean;
+        defaultModel?: { provider: string; id: string };
+        restoredModel?: { provider: string; id: string };
       },
     ): void;
   }>(join(profileRoot, "src/index.ts"));

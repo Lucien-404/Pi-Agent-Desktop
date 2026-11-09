@@ -92,6 +92,8 @@ export interface AgentDiscovery {
   agents: AgentProfile[];
   /** Profiles that failed validation. Listed in `/agents` but never activated. */
   invalid: InvalidAgent[];
+  /** Includes definitions hidden by an override, for scope conflict checks. */
+  definitions: Pick<InvalidAgent, "name" | "filePath" | "source">[];
   globalDir: string;
   projectDir: string | null;
 }

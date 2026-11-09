@@ -60,7 +60,26 @@ parent.on("message", async ({ data }) => {
           String(params.agentDir),
           params.trusted === true,
         );
-        result = { profiles: catalog.profiles, resources: catalog.resources };
+        const { globalDir, projectDir, definitions } = catalog.discovery;
+        const draft =
+          typeof params.content === "string"
+            ? (await profileLoader()).parseAgentFile(
+                params.content,
+                "",
+                "project",
+              )
+            : undefined;
+        result = {
+          profiles: catalog.profiles,
+          resources: catalog.resources,
+          globalDir,
+          projectDir,
+          definitions,
+          draft: draft && {
+            name: draft.profile?.name ?? draft.name,
+            errors: draft.errors,
+          },
+        };
       } else if (data.method === "initialize") {
         if (adapter) throw new Error("Already initialized");
         adapter = await PiSession.open(params as SessionConfig, (event) =>

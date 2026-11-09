@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { parseDocument } from "yaml";
 import { api, report, useOperations, useApp } from "./state";
 import type { ProfileItem, Resources, Project } from "../packages/contracts";
+
+const frontmatter = /^(\uFEFF?)---(\r?\n)([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
 export function AgentPanel({
   project,
   onActivate,
@@ -23,6 +26,7 @@ export function AgentPanel({
   const [profiles, setProfiles] = useState<ProfileItem[]>([]),
     [resources, setResources] = useState<Resources>(),
     [selected, setSelected] = useState<ProfileItem>(),
+    [scope, setScope] = useState<ProfileItem["source"]>("project"),
     [text, setText] = useState(""),
     [message, setMessage] = useState("");
   const load = async () => {
@@ -39,6 +43,7 @@ export function AgentPanel({
   }, [project.id]);
   const choose = (profile: ProfileItem) => {
     setSelected(profile);
+    setScope(profile.source);
     setText(profile.content);
     setMessage("");
   };
@@ -51,17 +56,20 @@ export function AgentPanel({
       errors: [],
       version: "",
       content:
-        "---\nname: new-agent\ndescription: 自定义 Agent\nhistory: shared\ntools: []\nskills: []\nextensions: []\nmcp: []\n---\n请在这里填写系统提示词。\n",
+        "---\nname: new-agent\ndescription: 自定义 Agent\nhistory: shared\ntools: []\nskills: []\nextensions: []\nmcp: []\n---\n\n请在这里填写系统提示词。\n",
     };
     choose(p);
   };
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/.exec(text);
-  const doc = match ? parseDocument(match[1]) : undefined;
-  const savedMatch = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/.exec(
-    selected?.content ?? "",
-  );
+  const match = frontmatter.exec(text);
+  const doc = match ? parseDocument(match[3]) : undefined;
+  const eol = match?.[2] ?? "\n";
+  const header = match ? match[0].replace(/(?:\r?\n)?$/, eol) : "";
+  const prompt = match
+    ? text.slice(match[0].length).replace(/^[\t ]*\r?\n/, "")
+    : text;
+  const savedMatch = frontmatter.exec(selected?.content ?? "");
   const savedFields = savedMatch
-    ? (parseDocument(savedMatch[1]).toJSON() as Record<string, unknown>)
+    ? (parseDocument(savedMatch[3]).toJSON() as Record<string, unknown>)
     : undefined;
   const update = (field: string, value: unknown) => {
     if (!doc || !match) {
@@ -70,7 +78,12 @@ export function AgentPanel({
     }
     if (value === undefined) doc.delete(field);
     else doc.set(field, value);
-    setText("---\n" + doc.toString() + "---\n" + text.slice(match[0].length));
+    setText(
+      match[1] +
+        ("---\n" + doc.toString() + "---\n").replaceAll("\n", eol) +
+        eol +
+        prompt,
+    );
   };
   const save = async () => {
     if (!selected) return;
@@ -78,26 +91,27 @@ export function AgentPanel({
       const result = await api.invoke<{
         profiles: ProfileItem[];
         resources: Resources;
+        saved?: ProfileItem;
       }>("profiles.save", {
         projectId: project.id,
-        path: selected.filePath,
-        content: text,
+        path: selected.version
+          ? selected.filePath
+          : String(doc?.get("name") ?? "").trim() + ".md",
+        content: match ? header + eol + prompt : text,
         expectedVersion: selected.version,
-        scope: selected.source === "user" ? "user" : "project",
+        scope,
       });
       setProfiles(result.profiles);
       onProfilesChanged(result.profiles);
       setResources(result.resources);
-      const name = String(doc?.get("name") || selected.name);
-      const saved = result.profiles.find((p) => p.name === name);
-      if (saved) {
-        setSelected(saved);
-        setText(saved.content);
-      }
+      const { saved } = result;
+      if (saved) choose(saved);
       setMessage(
-        saved?.errors.length
-          ? "已保存；配置非法，未激活：" + saved.errors.join("；")
-          : "已写入配置文件并校验；当前对话仍使用原权限，点击“激活此 Agent”应用新配置。",
+        !saved
+          ? "已写入配置文件。请检查同名配置或重新打开 Agent 管理。"
+          : saved.errors.length
+            ? "已保存；配置非法，未激活：" + saved.errors.join("；")
+            : "已写入配置文件并校验；当前对话仍使用原权限，点击“激活此 Agent”应用新配置。",
       );
     } catch (e) {
       report(e);
@@ -106,7 +120,9 @@ export function AgentPanel({
   return (
     <div className="agent-panel">
       <aside>
-        <button onClick={newProfile}>＋ 新建 Agent</button>
+        <button disabled={busy} onClick={newProfile}>
+          ＋ 新建 Agent
+        </button>
         <button
           disabled={busy || !canActivate}
           onClick={() => void onActivate(null)}
@@ -121,6 +137,7 @@ export function AgentPanel({
         {profiles.map((profile) => (
           <button
             key={profile.filePath}
+            disabled={busy}
             className={
               selected?.filePath === profile.filePath ? "selected" : ""
             }
@@ -134,7 +151,7 @@ export function AgentPanel({
           </button>
         ))}
       </aside>
-      <section>
+      <section inert={busy}>
         {selected ? (
           <>
             <div className="panel-actions">
@@ -160,8 +177,10 @@ export function AgentPanel({
                 disabled={
                   busy ||
                   !canActivate ||
+                  !selected.version ||
                   !!selected.errors.length ||
-                  text !== selected.content
+                  text !== selected.content ||
+                  scope !== selected.source
                 }
                 onClick={() => void onActivate(selected.name)}
               >
@@ -181,6 +200,27 @@ export function AgentPanel({
                 />
               </label>
               <label>
+                作用域
+                <select
+                  aria-label="作用域"
+                  value={scope}
+                  onChange={(e) =>
+                    setScope(e.target.value as ProfileItem["source"])
+                  }
+                >
+                  <option value="project">当前项目</option>
+                  <option value="user">全局</option>
+                </select>
+              </label>
+              <label>
+                描述
+                <input
+                  required
+                  value={String(doc?.get("description") ?? "")}
+                  onChange={(e) => update("description", e.target.value)}
+                />
+              </label>
+              <label>
                 历史
                 <select
                   value={String(doc?.get("history") || "shared")}
@@ -191,9 +231,14 @@ export function AgentPanel({
                 </select>
               </label>
             </div>
+            {selected.version && scope !== selected.source && (
+              <p className="muted">
+                保存后会将配置文件移到所选作用域，原位置将移除。
+              </p>
+            )}
             <div className="agent-fields">
               <label>
-                模型（省略时保留首次基线）
+                模型（留空时使用默认模型）
                 <input
                   value={String(doc?.get("model") || "")}
                   placeholder="provider/model-id"
@@ -266,6 +311,12 @@ export function AgentPanel({
                       }
                       {values === undefined ? " · 不限制" : ""}
                     </legend>
+                    {field === "tools" && (
+                      <p className="muted">
+                        Pi 默认启用 read、bash、edit、write，也提供可选的
+                        find、grep、ls、powershell。
+                      </p>
+                    )}
                     {choices?.length ? (
                       choices.map((name) => (
                         <label className="check" key={name}>
@@ -320,11 +371,11 @@ export function AgentPanel({
               <textarea
                 aria-label="系统提示词"
                 className="profile-source"
-                value={match ? text.slice(match[0].length) : text}
+                value={prompt}
                 onChange={(e) =>
                   setText(
-                    (match ? text.slice(0, match[0].length) : "") +
-                      e.target.value,
+                    (match ? header + eol : "") +
+                      e.target.value.replaceAll("\n", eol),
                   )
                 }
                 spellCheck={false}
@@ -633,6 +684,7 @@ export function SettingsPanel({
                   </p>
                 )}
                 <AgentPanel
+                  key={project.id}
                   project={project}
                   onActivate={onActivate}
                   canActivate={canActivate}

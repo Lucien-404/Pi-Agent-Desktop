@@ -87,7 +87,7 @@ export class AgentManager {
   }
 
   getDiscovery(): AgentDiscovery {
-    return this.state.getDiscovery() ?? { agents: [], invalid: [], globalDir: "", projectDir: null };
+    return this.state.getDiscovery() ?? { agents: [], invalid: [], definitions: [], globalDir: "", projectDir: null };
   }
 
   getCurrentName(): string | null {
@@ -200,6 +200,7 @@ export class AgentManager {
     name: string,
     ctx: ExtensionContext,
     skillNames?: Set<string> | null,
+    inheritedModel?: string,
   ): Promise<CommandResult> {
     if (this.transitioning || !ctx.isIdle()) {
       return { ok: false, message: "Agent is busy; wait until it settles before switching profiles.", type: "warning" };
@@ -246,11 +247,15 @@ export class AgentManager {
     this.transitioning = true;
     let committed = false;
     try {
-      const applied = await this.modelManager.applyModel(agent, ctx, baseline);
+      const applied = await this.modelManager.applyModel(
+        { model: agent.model ?? inheritedModel }, ctx, baseline,
+      );
       if (!applied.ok) throw new Error(applied.error);
       this.modelManager.applyThinking(agent, baseline);
       this.applyToolDomains(agent);
       this.state.setOriginal(baseline);
+      // Desktop model selections are session options. Keep the Profile
+      // fingerprint stable when the application default or manual model changes.
       const effective = { ...agent,
         model: agent.model ?? (baseline.modelProvider && baseline.modelId
           ? `${baseline.modelProvider}/${baseline.modelId}` : undefined),
@@ -358,8 +363,8 @@ export class AgentManager {
    * `session_start`. Re-applies model/thinking and re-installs the allowlists
    * so isolation survives a restart.
    */
-  async restoreFromSession(ctx: ExtensionContext): Promise<void> {
-    try { await this.restoreBranch(ctx); }
+  async restoreFromSession(ctx: ExtensionContext, inheritedModel?: string): Promise<void> {
+    try { await this.restoreBranch(ctx, inheritedModel); }
     catch (error) {
       this.recoveryRequired = true;
       this.skillManager.setAllowed([]);
@@ -370,7 +375,7 @@ export class AgentManager {
     }
   }
 
-  private async restoreBranch(ctx: ExtensionContext): Promise<void> {
+  private async restoreBranch(ctx: ExtensionContext, inheritedModel?: string): Promise<void> {
     this.contextManager.clear();
     const sessionId = ctx.sessionManager.getSessionId();
     const sameSession = this.sessionId === sessionId;
@@ -398,7 +403,7 @@ export class AgentManager {
     const profile = this.find(latest.currentAgent);
     const errors = profile ? this.validateReferences(profile, this.loadedSkillNames).errors : ["profile missing or invalid"];
     const applied = profile && errors.length === 0
-      ? await this.modelManager.applyModel(profile, ctx, latest.original)
+      ? await this.modelManager.applyModel({ model: profile.model ?? inheritedModel }, ctx, latest.original)
       : { ok: false as const, error: errors.join("; ") };
     if (!profile || !applied.ok) {
       await this.restoreOriginal(ctx);

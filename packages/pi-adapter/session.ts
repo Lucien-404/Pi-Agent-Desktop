@@ -197,6 +197,8 @@ export class PiSession {
       if (this.config.leafOverride) manager.branch(this.config.leafOverride);
       else manager.resetLeaf();
     }
+    let startupDefaultModel = this.config.defaultModel;
+    let defaultPiModel: SessionConfig["defaultModel"];
     const factory: CreateAgentSessionRuntimeFactory = async ({
       cwd,
       sessionManager,
@@ -217,6 +219,21 @@ export class PiSession {
       const requested = this.config.overrideProfile
         ? (this.config.profile ?? null)
         : branchProfile(clone<Entry[]>(sessionManager.getBranch()));
+      const defaultModel = startupDefaultModel;
+      startupDefaultModel = undefined;
+      if (!requested && defaultModel) defaultPiModel = defaultModel;
+      // Read the native selection before the SDK can append setup entries.
+      const lastModel = sessionManager
+        .getBranch()
+        .findLast((entry) => entry.type === "model_change");
+      const restoredModel =
+        !this.config.overrideProfile || this.config.leafOverride !== undefined
+          ? (this.config.model ??
+            (lastModel && {
+              provider: lastModel.provider,
+              id: lastModel.modelId,
+            }))
+          : undefined;
       const sourceProfile = requested
         ? catalog.discovery.agents.find((p) => p.name === requested)
         : null;
@@ -365,6 +382,8 @@ export class PiSession {
               mcpServers: Object.keys(catalog.mcpConfig),
               snapshot: profile ?? undefined,
               forceActivate: this.config.overrideProfile,
+              defaultModel,
+              restoredModel,
             }),
           infrastructure,
         ],
@@ -379,15 +398,14 @@ export class PiSession {
             .errors.map((e) => `${e.path}: ${e.error}`)
             .join("\n"),
         );
-      let model = this.offline?.model;
-      if (!model && this.config.model) {
-        model = modelRuntime.getModel(
-          this.config.model.provider,
-          this.config.model.id,
-        );
-        if (!model)
-          throw new AppError("RUNTIME_INCOMPATIBLE", "所选模型不可用");
-      }
+      const model = this.config.model
+        ? modelRuntime.getModel(
+            this.config.model.provider,
+            this.config.model.id,
+          )
+        : this.offline?.model;
+      if (this.config.model && !model)
+        throw new AppError("RUNTIME_INCOMPATIBLE", "所选模型不可用");
       const result = await createAgentSession({
         cwd,
         agentDir: this.config.agentDir,
@@ -444,15 +462,16 @@ export class PiSession {
         version: 1,
         cwd: this.config.cwd,
       });
-    if (this.config.defaultModel) {
+    const startupModel = defaultPiModel;
+    if (startupModel) {
       const model = this.session.modelRuntime
         .getAvailableSnapshot()
         .find(
           (item) =>
-            item.provider === this.config.defaultModel!.provider &&
-            item.id === this.config.defaultModel!.id,
+            item.provider === startupModel.provider &&
+            item.id === startupModel.id,
         );
-      if (model) await this.options(this.config.defaultModel);
+      if (model) await this.options(startupModel);
       else {
         this.warn(
           "默认模型当前不可用，已保留此对话的可用模型。请检查模型配置或重新选择默认模型。",
