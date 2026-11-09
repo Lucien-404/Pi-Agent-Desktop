@@ -20,6 +20,8 @@ export function agentStatus(snapshot?: Snapshot): {
       true,
     );
   switch (activity?.phase) {
+    case "reading":
+      return status("正在读取", true);
     case "thinking":
       return status("正在思考…", true);
     case "answering":
@@ -31,12 +33,7 @@ export function agentStatus(snapshot?: Snapshot): {
     case "compacting":
       return status("正在整理上下文…", true);
     case "continuing":
-      return status(
-        activity.lastTool
-          ? `${activity.lastTool.name} ${activity.lastTool.ok ? "已完成" : "调用失败"} · 继续处理…`
-          : "继续处理…",
-        true,
-      );
+      return status("继续处理…", true);
     default:
       return status("正在收尾…", true);
   }

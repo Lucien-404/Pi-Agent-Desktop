@@ -39,10 +39,15 @@ void app.whenReady().then(async () => {
       });
       terminal.write("Write-Output ('PTY_' + 'WORKED')\r");
     });
+    const agentDir = join(root, "agent");
     const child = utilityProcess.fork(
       fileURLToPath(new URL("./host.js", import.meta.url)),
       [],
-      { stdio: "pipe", serviceName: "Pi SDK probe" },
+      {
+        stdio: "pipe",
+        serviceName: "Pi SDK probe",
+        env: { ...process.env, PI_CODING_AGENT_DIR: agentDir },
+      },
     );
     child.stderr?.on("data", (d) => process.stderr.write(d));
     const host = await new Promise<unknown>((resolve, reject) => {
@@ -61,7 +66,7 @@ void app.whenReady().then(async () => {
         id: "probe",
         method: "probe",
         cwd: root,
-        agentDir: join(root, "agent"),
+        agentDir,
       });
     });
     child.kill();

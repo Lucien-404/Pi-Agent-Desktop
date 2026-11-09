@@ -19,6 +19,10 @@ await writeFile(
   join(agentDir, "profiles/Immersion.md"),
   "---\nname: Immersion\ndescription: offline UI fixture\ntools: []\nskills: []\nextensions: [immersion-fixture]\nmcp: []\n---\nOffline UI verification",
 );
+await writeFile(
+  join(agentDir, "profiles/Shell.md"),
+  "---\nname: Shell\ndescription: offline tool fixture\ntools: [read, powershell]\nskills: []\nextensions: []\nmcp: []\n---\nOffline tool verification",
+);
 process.env.PI_CODING_AGENT_DIR = agentDir;
 const { SessionManager } = await import("@earendil-works/pi-coding-agent");
 const { fauxAssistantMessage, fauxThinking, fauxText } =
@@ -99,6 +103,7 @@ const pageErrors = [],
   checks = [],
   screenshots = [];
 const suffix = process.env.PI_DESKTOP_EXE ? "-packaged" : "";
+const prefix = process.env.PI_DESKTOP_EVIDENCE_PREFIX ?? "immersion";
 page.on("pageerror", (e) => pageErrors.push(String(e)));
 const call = (method, params = {}) =>
   page.evaluate(({ method, params }) => window.desktop.invoke(method, params), {
@@ -111,7 +116,7 @@ const check = async (name, fn) => {
   console.log("PASS", name);
 };
 const shot = async (name) => {
-  const path = `docs/evidence/screenshots/immersion${suffix}-${name}.png`;
+  const path = `docs/evidence/screenshots/${prefix}${suffix}-${name}.png`;
   await page.screenshot({ path });
   screenshots.push(path);
 };
@@ -207,18 +212,22 @@ try {
         .getByLabel("消息输入")
         .fill(`/offline-write example.py ${content}`);
       await page.getByLabel("发送消息", { exact: true }).click();
-      await page.getByText("工具已完成。", { exact: true }).waitFor();
       const tool = page
         .locator(".tool-output")
         .filter({ has: page.locator(".tool-target") })
         .last();
+      await tool.getByLabel("工具执行成功").waitFor();
+      await page.getByLabel("发送消息", { exact: true }).waitFor();
       assert.equal(
         await tool.locator(".tool-target").textContent(),
         "example.py",
       );
       await tool.locator("summary").click();
       await settle();
-      assert.equal(await tool.locator("pre").textContent(), content);
+      assert.equal(
+        await tool.locator(".tool-argument pre").textContent(),
+        content,
+      );
       assert.equal(
         await tool.locator(".tool-argument > small").textContent(),
         "写入内容",
@@ -226,6 +235,51 @@ try {
       assert.equal(await readFile(join(cwd, "example.py"), "utf8"), content);
       assert(!(await tool.innerText()).includes('"content":'));
       await shot("tool-content-dark");
+    },
+  );
+  await check(
+    "read and PowerShell each show one row with target and result",
+    async () => {
+      await page.getByLabel("Agent", { exact: true }).selectOption("Shell");
+      await page.waitForFunction(
+        () => document.querySelector('[aria-label="Agent"]')?.value === "Shell",
+      );
+      const command = "Write-Output ('CHAT_TOOL_' + 'RESULT')";
+      for (const [name, prompt, target, output] of [
+        ["read", "/offline-read example.py", "example.py", "示例标题"],
+        [
+          "powershell",
+          "/offline-tool " +
+            JSON.stringify({ name: "powershell", arguments: { command } }),
+          command,
+          "CHAT_TOOL_RESULT",
+        ],
+      ]) {
+        const tool = page.locator(".tool-output", {
+          has: page.locator(".tool-heading", {
+            hasText: new RegExp(`^${name}$`),
+          }),
+        });
+        await page.getByLabel("消息输入").fill(prompt);
+        await page.getByLabel("发送消息", { exact: true }).click();
+        await tool.locator(".tool-outcome").waitFor();
+        await page.getByLabel("发送消息", { exact: true }).waitFor();
+        assert.equal(await tool.count(), 1);
+        assert.equal(await tool.locator(".tool-target").textContent(), target);
+        assert.equal(await tool.locator(".tool-result").isVisible(), false);
+        await tool.locator("summary").click();
+        await tool.locator(".tool-result").waitFor();
+        const result = await tool.locator(".tool-result").textContent();
+        assert(result.includes(output), result);
+        assert(await tool.getByLabel("工具执行成功").isVisible());
+        assert(
+          !(await tool.locator(".disclosure-body").innerText()).includes(
+            command,
+          ),
+        );
+      }
+      await settle();
+      await shot("tool-results-dark");
     },
   );
   await check(
@@ -406,7 +460,7 @@ try {
   );
   assert.deepEqual(pageErrors, []);
   await writeFile(
-    `docs/evidence/immersion${suffix}.json`,
+    `docs/evidence/${prefix}${suffix}.json`,
     JSON.stringify(
       {
         date: new Date().toISOString(),

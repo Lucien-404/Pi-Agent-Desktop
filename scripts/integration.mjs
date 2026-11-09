@@ -12,7 +12,23 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 const root = await mkdtemp(join(tmpdir(), "Pi 桌面 集成 "));
 const agentDir = join(root, "agent");
-await mkdir(agentDir);
+const home = join(root, "home");
+const inheritedAgentDir = join(root, "inherited-agent");
+const fd = process.env.PI_DESKTOP_TEST_FD;
+const rg = process.env.PI_DESKTOP_TEST_RG;
+await Promise.all([mkdir(agentDir), mkdir(home)]);
+if (fd && rg) {
+  const bin = join(agentDir, "bin");
+  const inheritedBin = join(inheritedAgentDir, "bin");
+  await Promise.all([mkdir(bin), mkdir(inheritedBin, { recursive: true })]);
+  // If the Host imports Pi before choosing its agent directory, both tools fail to launch.
+  await Promise.all([
+    cp(fd, join(bin, "fd.exe")),
+    cp(rg, join(bin, "rg.exe")),
+    writeFile(join(inheritedBin, "fd.exe"), "invalid fixture executable"),
+    writeFile(join(inheritedBin, "rg.exe"), "invalid fixture executable"),
+  ]);
+}
 const app = await electron.launch({
   ...(process.env.PI_DESKTOP_EXE
     ? { executablePath: process.env.PI_DESKTOP_EXE }
@@ -20,6 +36,11 @@ const app = await electron.launch({
   args: process.env.PI_DESKTOP_EXE ? [] : [resolve(".")],
   env: {
     ...process.env,
+    HOME: home,
+    USERPROFILE: home,
+    BASH_ENV: "",
+    PI_CODING_AGENT_DIR: inheritedAgentDir,
+    PI_OFFLINE: "1",
     PI_DESKTOP_TEST_NO_DIALOG: "1",
     PI_DESKTOP_DATA_DIR: join(root, "data"),
     PI_DESKTOP_AGENT_DIR: agentDir,
@@ -52,6 +73,19 @@ async function settled(id) {
     await new Promise((r) => setTimeout(r, 50));
   }
   throw new Error("Run did not settle");
+}
+async function runTool(id, name, args) {
+  await call("chat.send", {
+    conversationId: id,
+    text: "/offline-tool " + JSON.stringify({ name, arguments: args }),
+  });
+  const snap = await settled(id);
+  assert(snap.tools.includes(name), `Expected ${name} to be active`);
+  const result = snap.messages.findLast(
+    (m) => m.role === "toolResult" && m.toolName === name,
+  );
+  assert(result, `Expected native ${name} tool result`);
+  return result;
 }
 try {
   let project, c;
@@ -542,6 +576,99 @@ try {
       };
     },
   );
+  if (process.env.PI_DESKTOP_TEST_BASH) {
+    await check("SDK Bash uses only the user-level shellPath", async () => {
+      const cwd = join(root, "Bash 项目");
+      await mkdir(join(cwd, ".pi"), { recursive: true });
+      await mkdir(join(cwd, "中文 路径"));
+      await writeFile(join(cwd, "中文 路径", "fixture.txt"), "DESKTOP_BASH_OK");
+      await writeFile(
+        join(cwd, ".pi", "settings.json"),
+        JSON.stringify({ shellPath: join(root, "ignored-project-bash.exe") }),
+      );
+      const settingsPath = join(agentDir, "settings.json");
+      const bashProject = await call("projects.add", {
+        path: cwd,
+        trusted: true,
+      });
+      const runBash = async (shellPath) => {
+        const settings =
+          "\uFEFF" + JSON.stringify({ shellPath, defaultTools: ["read"] });
+        await writeFile(settingsPath, settings, "utf8");
+        const { conversation } = await call("conversations.create", {
+          projectId: bashProject.id,
+        });
+        const result = await runTool(conversation.id, "bash", {
+          command: 'ls -la "中文 路径" && cat "中文 路径/fixture.txt"',
+        });
+        assert.equal(await readFile(settingsPath, "utf8"), settings);
+        return result;
+      };
+      const missingShell = await runBash(join(root, "missing-user-bash.exe"));
+      assert.equal(missingShell.isError, true);
+      assert.match(
+        JSON.stringify(missingShell.content),
+        /Custom shell path not found/,
+      );
+      const bash = await runBash(process.env.PI_DESKTOP_TEST_BASH);
+      assert.equal(bash.isError, false, JSON.stringify(bash.content));
+      assert.match(JSON.stringify(bash.content), /fixture\.txt/);
+      assert.match(JSON.stringify(bash.content), /DESKTOP_BASH_OK/);
+    });
+  }
+  if (fd && rg) {
+    await check(
+      "SDK PowerShell and file tools use the intended Host environment",
+      async () => {
+        const cwd = join(root, "工具 项目");
+        const profiles = join(cwd, ".pi", "profiles");
+        await mkdir(profiles, { recursive: true });
+        await writeFile(
+          join(profiles, "ToolAudit.md"),
+          "---\nname: ToolAudit\ndescription: Offline tools fixture\ntools: [powershell, read, write, edit, ls, grep, find]\nskills: []\nextensions: []\nmcp: []\n---\nFixture",
+        );
+        const project = await call("projects.add", {
+          path: cwd,
+          trusted: true,
+        });
+        const { conversation } = await call("conversations.create", {
+          projectId: project.id,
+          profile: "ToolAudit",
+        });
+        const path = "工具 示例.txt";
+        for (const [name, args, expected] of [
+          [
+            "powershell",
+            { command: "Write-Output 'DESKTOP_POWERSHELL_OK'" },
+            /DESKTOP_POWERSHELL_OK/,
+          ],
+          ["write", { path, content: "TOOL_AUDIT_BEFORE" }],
+          [
+            "edit",
+            {
+              path,
+              edits: [
+                { oldText: "TOOL_AUDIT_BEFORE", newText: "TOOL_AUDIT_AFTER" },
+              ],
+            },
+          ],
+          ["read", { path }, /TOOL_AUDIT_AFTER/],
+          ["ls", {}, /工具 示例\.txt/],
+          ["grep", { pattern: "TOOL_AUDIT_AFTER" }, /TOOL_AUDIT_AFTER/],
+          ["find", { pattern: "*.txt" }, /工具 示例\.txt/],
+        ]) {
+          const result = await runTool(conversation.id, name, args);
+          const output = JSON.stringify(result.content);
+          assert.equal(result.isError, false, `${name}: ${output}`);
+          if (expected) assert.match(output, expected);
+        }
+        assert.equal(
+          await readFile(join(cwd, path), "utf8"),
+          "TOOL_AUDIT_AFTER",
+        );
+      },
+    );
+  }
   await mkdir("docs/evidence", { recursive: true });
   await writeFile(
     process.env.PI_DESKTOP_REPORT ??

@@ -7,7 +7,6 @@ const targetKeys = [
   "query",
   "pattern",
 ];
-const pathKeys = new Set(["path", "file_path", "filePath"]);
 const labels: Record<string, string> = {
   content: "写入内容",
   command: "执行命令",
@@ -41,6 +40,7 @@ function readable(value: unknown): string {
 
 /** Only decode the argument envelope; never unescape the user's code a second time. */
 export function toolPresentation(input: unknown) {
+  if (input === undefined) return { target: "", sections: [] };
   let args = input;
   if (typeof args === "string") {
     try {
@@ -52,10 +52,12 @@ export function toolPresentation(input: unknown) {
   if (!args || typeof args !== "object" || Array.isArray(args))
     return { target: "", sections: [{ label: "参数", text: readable(args) }] };
   const entries = args as Record<string, unknown>;
-  const targetKey = targetKeys.find((key) => typeof entries[key] === "string");
+  const targetKey = targetKeys.find(
+    (key) => typeof entries[key] === "string" && entries[key] !== "",
+  );
   const target = targetKey ? String(entries[targetKey]) : "";
   const sections = Object.entries(entries)
-    .filter(([key]) => !(key === targetKey && pathKeys.has(key)))
+    .filter(([key]) => key !== targetKey)
     .map(([key, value]) => ({
       label: labels[key] ?? key,
       text: readable(value),

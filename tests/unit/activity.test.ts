@@ -15,6 +15,14 @@ test("parallel tools, text and thinking retain truthful activity until SDK settl
       tools: [],
     } as unknown as Snapshot).text;
   event({ type: "agent_start" });
+  assert.equal(label(), "正在读取");
+  event({ type: "turn_start" });
+  event({ type: "message_start", message: { role: "assistant" } });
+  assert.equal(label(), "正在读取");
+  event({
+    type: "message_update",
+    assistantMessageEvent: { type: "thinking_delta" },
+  });
   assert.equal(label(), "正在思考…");
   event({
     type: "message_update",
@@ -27,6 +35,9 @@ test("parallel tools, text and thinking retain truthful activity until SDK settl
   });
   assert.equal(label(), "正在准备调用工具…");
   event({ type: "tool_execution_start", toolCallId: "one", toolName: "read" });
+  assert.deepEqual(tracker.snapshot().pendingToolCallIds, ["one"]);
+  event({ type: "tool_execution_update", toolCallId: "one", toolName: "read" });
+  assert.deepEqual(tracker.snapshot().pendingToolCallIds, ["one"]);
   event({
     type: "tool_execution_start",
     toolCallId: "two",
@@ -40,13 +51,21 @@ test("parallel tools, text and thinking retain truthful activity until SDK settl
     isError: false,
   });
   assert.equal(label(), "正在调用 bash…");
+  assert.deepEqual(tracker.snapshot().pendingToolCallIds, ["one"]);
+  event({
+    type: "message_end",
+    message: { role: "toolResult", toolCallId: "one" },
+  });
+  assert.equal(tracker.snapshot().pendingToolCallIds, undefined);
   event({
     type: "tool_execution_end",
     toolCallId: "two",
     toolName: "bash",
     isError: true,
   });
-  assert.equal(label(), "bash 调用失败 · 继续处理…");
+  assert.equal(label(), "继续处理…");
+  event({ type: "turn_start" });
+  assert.equal(label(), "正在读取");
   event({ type: "agent_end" });
   assert.notEqual(tracker.snapshot().phase, "idle");
   event({ type: "agent_settled" });

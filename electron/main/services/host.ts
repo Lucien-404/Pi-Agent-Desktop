@@ -29,13 +29,15 @@ export class HostClient {
   constructor(
     private conversationId: string,
     private projectId: string,
+    agentDir: string,
     private emit: (event: DesktopEvent) => void,
     private onExit: () => void,
   ) {
     this.child = utilityProcess.fork(join(import.meta.dirname, "host.js"), [], {
       stdio: "pipe",
       serviceName: "Pi Agent Host",
-      env: { ...process.env },
+      // Pi's search tools resolve their binary directory during SDK import.
+      env: { ...process.env, PI_CODING_AGENT_DIR: agentDir },
     });
     this.child.stdout?.on("data", () => {});
     this.exitPromise = new Promise((resolve) =>

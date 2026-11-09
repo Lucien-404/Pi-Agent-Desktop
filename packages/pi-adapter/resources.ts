@@ -66,7 +66,8 @@ export async function profileModules() {
 }
 export async function readJson(path: string): Promise<Record<string, unknown>> {
   if (!existsSync(path)) return {};
-  return JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+  const text = await readFile(path, "utf8");
+  return JSON.parse(text.replace(/^\uFEFF/, "")) as Record<string, unknown>;
 }
 export async function discover(
   cwd: string,
@@ -126,11 +127,16 @@ export async function discover(
     await scanExtensions(join(cwd, ".pi/extensions"));
     await walkSkills(join(cwd, ".pi/skills"));
   }
-  for (const [base, settingsPath] of [
-    [agentDir, join(agentDir, "settings.json")],
-    ...(trusted ? [[join(cwd, ".pi"), join(cwd, ".pi/settings.json")]] : []),
-  ] as string[][]) {
-    const settings = await readJson(settingsPath);
+  const userSettings = await readJson(join(agentDir, "settings.json"));
+  const settingsSources: [string, Record<string, unknown>][] = [
+    [agentDir, userSettings],
+  ];
+  if (trusted)
+    settingsSources.push([
+      join(cwd, ".pi"),
+      await readJson(join(cwd, ".pi/settings.json")),
+    ]);
+  for (const [base, settings] of settingsSources) {
     for (const item of Array.isArray(settings.packages)
       ? settings.packages
       : []) {
@@ -227,7 +233,11 @@ export async function discover(
       createPowerShellTool(cwd),
     ].map((t) => t.name),
   };
-  return { profiles, discovery, resources, mcpConfig: config };
+  const shellPath =
+    typeof userSettings.shellPath === "string"
+      ? userSettings.shellPath.trim() || undefined
+      : undefined;
+  return { profiles, discovery, resources, mcpConfig: config, shellPath };
 }
 export function selectResources(
   profile: AgentProfile | null,

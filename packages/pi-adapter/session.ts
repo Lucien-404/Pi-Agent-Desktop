@@ -296,6 +296,8 @@ export class PiSession {
           }`,
         );
       const settingsManager = SettingsManager.inMemory({
+        // Share the user's shell choice with the CLI while keeping desktop policy in memory.
+        shellPath: catalog.shellPath,
         compaction: {
           enabled: false,
           ...(this.config.offline
@@ -625,7 +627,11 @@ export class PiSession {
     if (event.type === "message_end" || event.type === "agent_settled")
       this.revision++;
     if (event.type === "agent_settled") this.state = "idle";
-    if (this.activity.update(event)) this.publishStatus();
+    if (
+      this.activity.update(event) &&
+      !(event.type === "message_end" && event.message.role === "toolResult")
+    )
+      this.publishStatus();
     if (event.type === "message_update") {
       this.partial = clone<Message>(event.message);
       if (!this.streamTimer)

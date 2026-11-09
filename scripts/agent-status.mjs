@@ -6,12 +6,14 @@ import assert from "node:assert/strict";
 
 const root = await mkdtemp(join(tmpdir(), "Pi 原生工作状态 "));
 const agentDir = join(root, "agent"),
+  home = join(root, "home"),
   cwd = join(root, "项目"),
   cwd2 = join(root, "另一个项目");
 await mkdir(join(agentDir, "profiles"), { recursive: true });
 await mkdir(join(agentDir, "extensions"));
 await mkdir(cwd);
 await mkdir(cwd2);
+await mkdir(home);
 await writeFile(
   join(agentDir, "profiles/Pentest.md"),
   "---\nname: Pentest\ndescription: isolated UI regression\ntools: []\nskills: []\nextensions: [status-fixture]\nmcp: []\n---\nOffline fixture",
@@ -26,10 +28,11 @@ await writeFile(
     if(ctx.mode!=='rpc') ctx.ui.setWidget('subagents',()=>({render:()=>[]}));
     else ctx.ui.setWidget('subagents',['PI_SUBAGENT_ASYNC_JSON:'+JSON.stringify({kind:'pi-subagents.async-status-snapshot',version:1,runs:[{label:'reviewer',state:'running',activity:{currentTool:'read'}}]})]);
   });
-  pi.registerTool({name:'status_probe',label:'status probe',description:'Offline delayed tool',parameters:{type:'object',properties:{fail:{type:'boolean'}}},execute:async(_id,args,_signal,_update,ctx)=>{
+  pi.registerTool({name:'status_probe',label:'status probe',description:'Offline delayed tool',parameters:{type:'object',properties:{fail:{type:'boolean'}}},execute:async(_id,args,_signal,update,ctx)=>{
     ctx.ui.setWidget('progress',['工具阶段更新']);
     ctx.ui.setStatus('progress','工具正在运行');
     try {
+      update?.({content:[{type:'text',text:'STATUS_TOOL_PARTIAL'}]});
       await new Promise(r=>setTimeout(r,args.fail?200:6000));
       if(args.fail) throw new Error('EXPECTED_TOOL_FAILURE');
       return {content:[{type:'text',text:'STATUS_TOOL_OK'}]};
@@ -44,6 +47,8 @@ const app = await electron.launch({
   args: process.env.PI_DESKTOP_EXE ? [] : [resolve(".")],
   env: {
     ...process.env,
+    HOME: home,
+    USERPROFILE: home,
     PI_DESKTOP_DATA_DIR: join(root, "data"),
     PI_DESKTOP_AGENT_DIR: agentDir,
     PI_DESKTOP_OFFLINE: "1",
@@ -60,6 +65,8 @@ const call = (method, params = {}) =>
 const checks = [],
   screenshots = [],
   pageErrors = [];
+const prefix = process.env.PI_DESKTOP_EVIDENCE_PREFIX ?? "agent-status";
+const suffix = process.env.PI_DESKTOP_EXE ? "-packaged" : "";
 page.on("pageerror", (e) => pageErrors.push(String(e)));
 const check = async (name, fn) => {
   await fn();
@@ -85,7 +92,7 @@ const waitIdle = async (id) => {
 };
 await mkdir("docs/evidence/screenshots", { recursive: true });
 const shot = async (name) => {
-  const path = `docs/evidence/screenshots/agent-status-${name}.png`;
+  const path = `docs/evidence/screenshots/${prefix}${suffix}-${name}.png`;
   await page.screenshot({ path });
   screenshots.push(path);
 };
@@ -138,12 +145,13 @@ try {
     });
   });
   await check(
-    "real SDK thinking/text/tool phases reach IPC; native tool execution is visible",
+    "reading shows only its label before the first output, and a running tool fills in its open row",
     async () => {
       await page.getByLabel("消息输入").fill("/offline-slow 状态测试");
       await page.getByLabel("发送消息", { exact: true }).click();
-      await waitStatus("正在思考");
-      await shot("thinking-dark");
+      await waitStatus("正在读取");
+      assert.equal(await status.innerText(), "正在读取");
+      await shot("reading-dark");
       await waitStatus("待命中");
       await page
         .getByLabel("消息输入")
@@ -154,6 +162,21 @@ try {
         .getByLabel("扩展状态")
         .getByText("工具阶段更新", { exact: true })
         .waitFor();
+      const tool = page.locator(".tool-output", {
+        has: page.locator(".tool-heading", { hasText: /^status_probe$/ }),
+      });
+      const spinner = tool.getByLabel("正在执行工具");
+      await spinner.waitFor();
+      assert.equal(await tool.count(), 1);
+      assert.equal(await tool.locator("summary").innerText(), "status_probe");
+      assert.equal(
+        await spinner.evaluate((el) => getComputedStyle(el).animationName),
+        "spin",
+      );
+      await tool.locator("summary").click();
+      assert.equal(await tool.locator(".disclosure-body").innerText(), "");
+      assert.equal(await tool.evaluate((el) => el.open), true);
+      assert(await spinner.isVisible());
       await app.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0].setSize(1280, 800),
       );
@@ -161,6 +184,12 @@ try {
       await page.getByTitle("切换主题").click();
       await shot("tool-light");
       await waitStatus("待命中");
+      await tool.locator(".tool-result").getByText("STATUS_TOOL_OK").waitFor();
+      assert.equal(await tool.count(), 1);
+      assert.equal(await spinner.count(), 0);
+      assert(await tool.getByLabel("工具执行成功").isVisible());
+      assert.equal(await tool.evaluate((el) => el.open), true);
+      await page.getByText("工具已完成。", { exact: true }).waitFor();
       const final = await waitIdle(conversation.id);
       assert(JSON.stringify(final.messages).includes("STATUS_TOOL_OK"));
       assert.deepEqual(final.activity, { phase: "idle", tools: [] });
@@ -170,7 +199,7 @@ try {
       );
       const events = await page.evaluate(() => window.__agentStatusEvents);
       for (const phase of [
-        "thinking",
+        "reading",
         "answering",
         "toolwait",
         "tools",
@@ -183,6 +212,10 @@ try {
           ),
           phase,
         );
+      const toolIndex = events.findIndex((e) => e.activity.phase === "tools");
+      assert(
+        events.slice(toolIndex + 1).some((e) => e.activity.phase === "reading"),
+      );
     },
   );
   await check(
@@ -193,14 +226,16 @@ try {
         text: '/offline-tool {"name":"status_probe","arguments":{"fail":true}}',
       });
       await waitIdle(conversation.id);
-      assert(
-        (await page.evaluate(() => window.__agentStatusEvents)).some(
-          (e) => e.activity.lastTool?.ok === false,
-        ),
+      const failure = page.locator(".tool-output.failed");
+      await failure.getByLabel("工具执行失败").waitFor();
+      assert.equal(
+        await failure.locator("summary").innerText(),
+        "status_probe",
       );
+      assert.equal(await failure.getByLabel("正在执行工具").count(), 0);
       await page.getByLabel("消息输入").fill("/offline-slow 取消测试");
       await page.getByLabel("发送消息", { exact: true }).click();
-      await waitStatus("正在思考");
+      await waitStatus("正在读取");
       await page.getByLabel(`展开项目 ${other.name}`, { exact: true }).click();
       await waitStatus("待命中");
       assert(!(await status.innerText()).includes("正在调用"));
@@ -266,7 +301,7 @@ try {
     },
   );
   await writeFile(
-    `docs/evidence/agent-status${process.env.PI_DESKTOP_EXE ? "-packaged" : ""}.json`,
+    `docs/evidence/${prefix}${suffix}.json`,
     JSON.stringify(
       {
         generatedAt: new Date().toISOString(),

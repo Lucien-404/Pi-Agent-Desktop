@@ -1,5 +1,20 @@
 # 执行进度
 
+## 0.1.17 Bash 与原生工具路径（2026-11-08）
+
+- 桌面 Host 原先没有把用户级 `settings.json` 的 `shellPath` 传给 Pi SDK，导致非默认位置的 Git Bash 无法通过桌面回退搜索找到。现在从资源发现读取的同一份用户设置提取 `shellPath`，交给 SDK 的原生 Bash 工具。项目配置不参与可执行文件选择，工具权限由当前 Profile 决定。
+- 资源发现接受带 UTF-8 BOM 的 JSON，和终端 Pi 的设置读取兼容。Host 在启动时指定 Agent 目录，确保 SDK 加载阶段解析的 `rg` 和 `fd` 来自配置目录。
+- 已通过 lint、typecheck、20 项单测、M0、adapter、源码构建和 13 组集成。新增回归使用离线 Provider 和临时项目，验证缺失的显式 Bash 路径、带 BOM 的设置、中文及空格路径、真实 PowerShell 和六种文件工具。搜索测试在继承目录放置无效夹具，验证 Host 使用自身 Agent 目录的实际搜索程序。证据位于本地 `test-results/bash-0.1.17`。
+- 打包版同样通过 13 组集成及实际 SDK、SQLite 和 PowerShell PTY 探针，22 个构建文件与源码产物哈希一致。Electron 下载超时后使用与锁定版本校验和一致的本地缓存重新打包。Windows x64 安装包为 `release/Pi Agent Desktop Setup 0.1.17.exe`，大小 132,664,582 bytes，未签名，SHA-256 为 `290d1fb316d9ee9f76c762ddfbd5d0968b5b4a4aa45f8a33fb8c9e0c537ac321`。验证范围为直接运行打包程序。
+
+## 聊天工具记录与读取状态（2026-11-08）
+
+- 从 Pi 开始处理提示词或进入工具结果后的下一轮请求，到收到首个模型输出事件，输入区显示「正在读取」。Pi 1.2.0 的事件未提供实际读取百分比，因此该状态只显示文字。收到思考、文本或工具调用输出时切换到相应状态。
+- 聊天按原生调用 ID 合并工具名、目标和结果。折叠时保留工具名和目标，展开后显示输出及其他参数。执行中显示圆圈，收到最终结果后切换为勾或叉。Agent 生成的回复正文照常显示。
+- 聊天交互和界面设置专项分别通过 7、6 组，覆盖真实 read 和 PowerShell、部分结果、失败、取消、折叠偏好、主题尺寸和重启。移除读取估算后，复用已通过 npm ci 的依赖，复跑 lint、typecheck、20 项单测、11 组集成和源码构建。
+- 源码版和打包版均通过 4 组 Agent 状态专项，确认读取阶段只显示「正在读取」。打包版通过实际 SDK、SQLite 和 PowerShell PTY 探针，22 个构建文件与源码构建哈希一致。结果和截图保存在本地 `test-results/chat-presentation/docs/evidence`。
+- 更新后的 Windows x64 安装包保存在 `release/Pi Agent Desktop Setup 0.1.16.exe`，大小 132,581,407 bytes，未签名，SHA-256 为 `b5c94eb900092ac56c4ec05d1236bd65ec6327fa12f73095897635f7e90cef84`。同批次的块映射和 `win-unpacked` 已归到 `release`，校验清单已更新。11 月 5 日的同版本产物归档在本地 `test-results/release-archive/0.1.16-2026-11-05`。验证范围为直接运行打包程序。
+
 ## 0.1.16：Strata 本机模型上下文同步（2026-11-05）
 
 - 只读排查确认 Pi 静态模型配置的窗口为 32,768，而 Strata 同一模型返回 `meta.n_ctx=180224`。CLI 的扩展在进程内刷新了窗口，Desktop 原先读取静态值。

@@ -3,6 +3,7 @@ import {
   Suspense,
   lazy,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -21,6 +22,7 @@ import {
   TerminalSquare,
   Bot,
   Search,
+  Check,
   X,
   Sun,
   Moon,
@@ -65,12 +67,14 @@ import type {
   FileItem,
   ProfileItem,
   Round,
+  ContentBlock,
   Message,
 } from "../packages/contracts";
 import "./styles.css";
 import { agentStatus, widgetLines } from "./agent-status";
 import { OutputDisclosure } from "./OutputDisclosure";
 import { toolPresentation } from "./tool-presentation";
+import { groupChatMessages } from "./chat-messages";
 import { FileMenu, FileNameForm, type FileMenuAction } from "./FileMenu";
 const Editor = lazy(() => import("./Editor")),
   Tree = lazy(() => import("./Tree"));
@@ -241,15 +245,81 @@ function FileTree({
     </div>
   );
 }
+function ToolView({
+  call,
+  result,
+  pending,
+  expanded,
+}: {
+  call?: ContentBlock;
+  result?: Message;
+  pending?: boolean;
+  expanded: boolean;
+}) {
+  const [fullOutput, setFullOutput] = useState(false);
+  const { target, sections } = toolPresentation(call?.arguments);
+  const text = result ? textContent(result) : "";
+  const OutcomeIcon = result?.isError ? X : Check;
+  return (
+    <OutputDisclosure
+      className={result?.isError ? "tool-output failed" : "tool-output"}
+      expanded={expanded}
+      summary={
+        <>
+          <span className="tool-heading">
+            {call?.name || result?.toolName || "工具"}
+            {pending && !result && (
+              <span className="spinner" role="img" aria-label="正在执行工具" />
+            )}
+            {result && (
+              <OutcomeIcon
+                className="tool-outcome"
+                size={12}
+                role="img"
+                aria-label={result.isError ? "工具执行失败" : "工具执行成功"}
+              />
+            )}
+          </span>
+          {target && <code className="tool-target">{target}</code>}
+        </>
+      }
+    >
+      {text ? (
+        <pre className="tool-result">
+          {fullOutput ? text : text.slice(0, 20000)}
+        </pre>
+      ) : result ? (
+        <p className="muted">无文本输出</p>
+      ) : null}
+      {text.length > 20000 && !fullOutput && (
+        <button onClick={() => setFullOutput(true)}>
+          加载完整输出（{text.length} 字符）
+        </button>
+      )}
+      {sections.map((section, i) => (
+        <section className="tool-argument" key={i}>
+          <small>{section.label}</small>
+          <pre>{section.text}</pre>
+        </section>
+      ))}
+    </OutputDisclosure>
+  );
+}
+
 function MessageView({
   message,
+  toolResults,
+  pendingTools,
   onOpen,
 }: {
   message: Message;
+  toolResults?: Map<ContentBlock, Message>;
+  pendingTools: Set<string>;
   onOpen: (path: string) => void;
 }) {
-  const [fullOutput, setFullOutput] = useState(false);
   const display = useApp((s) => s.outputDisplay);
+  if (message.role === "toolResult")
+    return <ToolView result={message} expanded={!display.collapseTools} />;
   const text = textContent(message),
     blocks = Array.isArray(message.content) ? message.content : [];
   if (message.role === "user")
@@ -257,26 +327,6 @@ function MessageView({
       <article className="message user">
         <div>{text}</div>
       </article>
-    );
-  if (message.role === "toolResult")
-    return (
-      <OutputDisclosure
-        className={"tool-output " + (message.isError ? "failed" : "")}
-        expanded={!display.collapseTools}
-        summary={
-          <>
-            {message.isError ? "×" : "✓"} {message.toolName}{" "}
-            <span>工具结果</span>
-          </>
-        }
-      >
-        <pre>{fullOutput ? text : text.slice(0, 20000)}</pre>
-        {text.length > 20000 && !fullOutput && (
-          <button onClick={() => setFullOutput(true)}>
-            加载完整输出（{text.length} 字符）
-          </button>
-        )}
-      </OutputDisclosure>
     );
   return (
     <article className="message assistant">
@@ -338,35 +388,15 @@ function MessageView({
       )}
       {blocks
         .filter((b) => b.type === "toolCall")
-        .map((b, i) => {
-          const { target, sections } = toolPresentation(b.arguments);
-          return (
-            <OutputDisclosure
-              className="tool-output"
-              key={i}
-              expanded={!display.collapseTools}
-              summary={
-                <>
-                  ↗ {b.name} <span>调用</span>
-                  {target && <code className="tool-target">{target}</code>}
-                </>
-              }
-            >
-              {sections.length ? (
-                sections.map((section, j) => (
-                  <section className="tool-argument" key={j}>
-                    <small>{section.label}</small>
-                    <pre>{section.text}</pre>
-                  </section>
-                ))
-              ) : (
-                <p className="muted">
-                  {target ? "目标如上，无其他参数。" : "无参数"}
-                </p>
-              )}
-            </OutputDisclosure>
-          );
-        })}
+        .map((b, i) => (
+          <ToolView
+            key={i}
+            call={b}
+            result={toolResults?.get(b)}
+            pending={b.id !== undefined && pendingTools.has(b.id)}
+            expanded={!display.collapseTools}
+          />
+        ))}
       {message.errorMessage && (
         <p className="error-text">{message.errorMessage}</p>
       )}
@@ -1504,14 +1534,20 @@ function App() {
         if (event.type === "stream" && id) {
           const existing = store.snapshots[id];
           if (
-            existing &&
-            event.hostGeneration &&
-            event.hostGeneration !== existing.generation
+            !existing ||
+            event.hostGeneration !== existing.generation ||
+            event.revision === undefined ||
+            event.revision < existing.revision
           )
             return;
           const message = event.payload as Message;
           if (message.role === "assistant")
-            store.set({ streams: { ...store.streams, [id]: message } });
+            store.set({
+              streams: {
+                ...store.streams,
+                [id]: { message, revision: event.revision },
+              },
+            });
         }
         if (event.type === "ui" && id) {
           const p = event.payload as {
@@ -1643,8 +1679,16 @@ function App() {
     document.addEventListener("keydown", listener);
     return () => document.removeEventListener("keydown", listener);
   }, [project, conversation, tab, snapshot, draft, terminalTabs]);
-  const stream = state.streams[conversation?.id || ""],
-    currentMessages = snapshot?.messages ?? [];
+  const stream = running
+    ? state.streams[conversation?.id || ""]?.message
+    : undefined;
+  const chatRows = useMemo(() => {
+    const history = snapshot?.messages ?? [];
+    return groupChatMessages(stream ? [...history, stream] : history);
+  }, [snapshot?.messages, stream]);
+  const pendingTools = new Set(
+    running ? snapshot?.activity?.pendingToolCallIds : [],
+  );
   const workStatus = agentStatus(snapshot);
   const extensionDetails = Object.entries(snapshot?.extensionStatus ?? {})
     .filter(([key]) => key !== "agent-profile")
@@ -2057,7 +2101,7 @@ function App() {
                   ? "对话暂时无法打开。请处理下方提示，或新建对话继续工作。"
                   : "正在连接 Pi…"}
               </div>
-            ) : !currentMessages.length ? (
+            ) : !chatRows.length ? (
               <div className="empty">
                 <h2>开始一个新任务</h2>
                 <p>
@@ -2067,19 +2111,15 @@ function App() {
                 </p>
               </div>
             ) : (
-              currentMessages.map((m, i) => (
+              chatRows.map(({ key, message, toolResults }) => (
                 <MessageView
-                  key={m.timestamp + "-" + i}
-                  message={m}
+                  key={`${snapshot.generation}:${key}`}
+                  message={message}
+                  toolResults={toolResults}
+                  pendingTools={pendingTools}
                   onOpen={(path) => void openFile(path).catch(report)}
                 />
               ))
-            )}
-            {stream && running && (
-              <MessageView
-                message={stream}
-                onOpen={(path) => void openFile(path).catch(report)}
-              />
             )}
           </div>
         )}

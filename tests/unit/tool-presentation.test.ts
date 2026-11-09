@@ -32,11 +32,11 @@ describe("readable tool arguments", () => {
   });
   it("keeps commands, malformed/partial arguments, arrays and empty values inspectable", () => {
     expect(
-      toolPresentation({ command: "echo hi\necho bye", timeout: 3 }).sections,
-    ).toEqual([
-      { label: "执行命令", text: "echo hi\necho bye" },
-      { label: "超时（秒）", text: "3" },
-    ]);
+      toolPresentation({ command: "echo hi\necho bye", timeout: 3 }),
+    ).toEqual({
+      target: "echo hi\necho bye",
+      sections: [{ label: "超时（秒）", text: "3" }],
+    });
     expect(toolPresentation('{"content":').sections[0].text).toBe(
       '{"content":',
     );

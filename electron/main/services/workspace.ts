@@ -177,6 +177,7 @@ export class Workspace {
       new HostClient(
         "catalog",
         projectId,
+        this.agentDir,
         () => {},
         () => {},
       );
@@ -209,6 +210,7 @@ export class Workspace {
       const host = new HostClient(
         id,
         c.projectId,
+        this.agentDir,
         (event) => {
           if (event.type === "snapshot") {
             const snapshot = event.payload as Snapshot;
@@ -363,6 +365,7 @@ export class Workspace {
         new HostClient(
           "sessions",
           projectId,
+          this.agentDir,
           () => {},
           () => {},
         );
@@ -715,6 +718,7 @@ export class Workspace {
             const validator = new HostClient(
               "validation",
               p.id,
+              this.agentDir,
               () => {},
               () => {},
             );

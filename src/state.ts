@@ -98,7 +98,7 @@ type State = {
   conversations: Conversation[];
   conversation?: Conversation;
   snapshots: Record<string, Snapshot>;
-  streams: Record<string, Message | undefined>;
+  streams: Record<string, { message: Message; revision: number } | undefined>;
   widgets: Record<
     string,
     { generation?: string; items: Record<string, string[]> }
@@ -111,7 +111,7 @@ type State = {
   set: (patch: Partial<State>) => void;
   accept: (id: string, snapshot: Snapshot) => void;
 };
-export const useApp = create<State>((set, get) => ({
+export const useApp = create<State>((set) => ({
   projects: [],
   conversations: [],
   snapshots: {},
@@ -122,26 +122,33 @@ export const useApp = create<State>((set, get) => ({
   outputDisplay: { collapseThinking: true, collapseTools: true },
   set: (patch) => set(patch),
   accept: (id, snapshot) =>
-    set({
-      snapshots: { ...get().snapshots, [id]: snapshot },
-      widgets: snapshot.widgets
-        ? {
-            ...get().widgets,
-            [id]: {
-              generation: snapshot.generation,
-              items: Object.fromEntries(
-                Object.entries(snapshot.widgets).map(([key, lines]) => [
-                  key,
-                  widgetLines(lines),
-                ]),
-              ),
-            },
-          }
-        : get().widgets,
-      streams:
-        snapshot.state === "idle"
-          ? { ...get().streams, [id]: undefined }
-          : get().streams,
+    set((state) => {
+      const stream = state.streams[id];
+      const clearStream =
+        stream &&
+        (snapshot.state === "idle" ||
+          snapshot.generation !== state.snapshots[id]?.generation ||
+          snapshot.revision > stream.revision);
+      return {
+        snapshots: { ...state.snapshots, [id]: snapshot },
+        widgets: snapshot.widgets
+          ? {
+              ...state.widgets,
+              [id]: {
+                generation: snapshot.generation,
+                items: Object.fromEntries(
+                  Object.entries(snapshot.widgets).map(([key, lines]) => [
+                    key,
+                    widgetLines(lines),
+                  ]),
+                ),
+              },
+            }
+          : state.widgets,
+        streams: clearStream
+          ? { ...state.streams, [id]: undefined }
+          : state.streams,
+      };
     }),
 }));
 export function report(error: unknown) {

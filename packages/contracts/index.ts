@@ -393,6 +393,7 @@ export type Round = {
 export type AgentActivity = {
   phase:
     | "idle"
+    | "reading"
     | "thinking"
     | "answering"
     | "toolwait"
@@ -401,7 +402,7 @@ export type AgentActivity = {
     | "retrying"
     | "compacting";
   tools: string[];
-  lastTool?: { name: string; ok: boolean };
+  pendingToolCallIds?: string[];
 };
 export type Snapshot = {
   generation: string;
