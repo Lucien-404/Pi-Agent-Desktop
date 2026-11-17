@@ -49,6 +49,9 @@ export default function Editor({
   latest.current = onChange;
   useEffect(() => {
     if (!element.current) return;
+    const fontFamily = getComputedStyle(document.documentElement)
+      .getPropertyValue("--font-mono")
+      .trim();
     const extension = path.split(".").at(-1);
     const language =
       (
@@ -69,6 +72,7 @@ export default function Editor({
     if (diff) {
       const editor = monaco.editor.createDiffEditor(element.current, {
         automaticLayout: true,
+        fontFamily,
         readOnly: true,
         minimap: { enabled: false },
         theme: theme === "dark" ? "vs-dark" : "vs",
@@ -92,6 +96,7 @@ export default function Editor({
       automaticLayout: true,
       readOnly: readonly,
       minimap: { enabled: false },
+      fontFamily,
       fontSize: 13,
       wordWrap: "on",
       scrollBeyondLastLine: false,

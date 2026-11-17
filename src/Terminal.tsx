@@ -24,7 +24,9 @@ export default function Terminal({
   useEffect(() => {
     const term = new XTerm({
       fontSize: 12,
-      fontFamily: "Consolas, monospace",
+      fontFamily: getComputedStyle(document.documentElement)
+        .getPropertyValue("--font-mono")
+        .trim(),
       scrollback: 3000,
       allowProposedApi: false,
       theme: { background: "#141414", foreground: "#d9d9d9" },

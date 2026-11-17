@@ -95,7 +95,7 @@ export type EditorTab = {
 type State = {
   projects: Project[];
   project?: Project;
-  conversations: Conversation[];
+  conversationsByProject: Record<string, Conversation[] | undefined>;
   conversation?: Conversation;
   snapshots: Record<string, Snapshot>;
   streams: Record<string, { message: Message; revision: number } | undefined>;
@@ -113,7 +113,7 @@ type State = {
 };
 export const useApp = create<State>((set) => ({
   projects: [],
-  conversations: [],
+  conversationsByProject: {},
   snapshots: {},
   streams: {},
   widgets: {},

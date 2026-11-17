@@ -233,14 +233,27 @@ try {
         "status_probe",
       );
       assert.equal(await failure.getByLabel("正在执行工具").count(), 0);
+      const activeConversation = await page
+        .locator(".conversation-row.active .conversation-open")
+        .getAttribute("title");
       await page.getByLabel("消息输入").fill("/offline-slow 取消测试");
       await page.getByLabel("发送消息", { exact: true }).click();
       await waitStatus("正在读取");
-      await page.getByLabel(`展开项目 ${other.name}`, { exact: true }).click();
+      const toggle = page.getByLabel(`展开项目 ${other.name}`, { exact: true });
+      await toggle.click();
+      await page
+        .locator(".project-group")
+        .filter({ has: toggle })
+        .locator(".conversation-open")
+        .click();
       await waitStatus("待命中");
       assert(!(await status.innerText()).includes("正在调用"));
       await page
-        .getByLabel(`展开项目 ${project.name}`, { exact: true })
+        .locator(".project-group")
+        .filter({
+          has: page.getByLabel(`展开项目 ${project.name}`, { exact: true }),
+        })
+        .getByTitle(activeConversation, { exact: true })
         .click();
       await page.getByRole("button", { name: "暂停生成", exact: true }).click();
       await waitStatus("待命中");

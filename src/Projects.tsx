@@ -101,39 +101,24 @@ export function ProjectList({
   projects: Project[];
   project?: Project;
   conversation?: Conversation;
-  conversations: Conversation[];
+  conversations: Record<string, Conversation[] | undefined>;
   query: string;
   archived: boolean;
-  onOpen: (p: Project, c?: Conversation) => Promise<void>;
+  onOpen: (p: Project, c: Conversation) => Promise<void>;
   onNew: (p: Project) => Promise<void>;
   onDelete: (p: Project) => void;
   onConversationDelete: (c: Conversation) => void;
   onRename: (c: Conversation) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [searchOverrides, setSearchOverrides] = useState<{
+    query: string;
+    expanded: Record<string, boolean>;
+  }>();
   const snapshots = useApp((s) => s.snapshots);
-  const [lists, setLists] = useState<Record<string, Conversation[]>>({});
-  useEffect(() => {
-    let stale = false;
-    void Promise.all(
-      projects.map(
-        async (p) =>
-          [
-            p.id,
-            await api.invoke<Conversation[]>("conversations.list", {
-              projectId: p.id,
-            }),
-          ] as const,
-      ),
-    )
-      .then((items) => {
-        if (!stale) setLists(Object.fromEntries(items));
-      })
-      .catch(report);
-    return () => {
-      stale = true;
-    };
-  }, [projects, conversations]);
+  const searching = !!query.trim();
+  const searchExpansion =
+    searchOverrides?.query === query ? searchOverrides.expanded : undefined;
   useEffect(() => {
     if (project)
       setExpanded((previous) => ({ ...previous, [project.id]: true }));
@@ -144,16 +129,17 @@ export function ProjectList({
         <p className="muted project-empty">新建项目，开始第一段对话。</p>
       )}
       {projects.map((p) => {
-        const items = (
-          p.id === project?.id ? conversations : (lists[p.id] ?? [])
-        ).filter(
+        const list = conversations[p.id];
+        const items = (list ?? []).filter(
           (c) =>
             c.archived === archived &&
             (c.title + " " + (c.searchText || ""))
               .toLowerCase()
               .includes(query.toLowerCase()),
         );
-        const isOpen = query.trim() ? true : !!expanded[p.id];
+        const isOpen = searching
+          ? (searchExpansion?.[p.id] ?? true)
+          : !!expanded[p.id];
         return (
           <section className="project-group" key={p.id}>
             <div
@@ -167,8 +153,14 @@ export function ProjectList({
                 aria-expanded={isOpen}
                 title={p.path}
                 onClick={() => {
-                  setExpanded((prev) => ({ ...prev, [p.id]: !isOpen }));
-                  if (p.id !== project?.id) void onOpen(p).catch(report);
+                  if (searching) {
+                    setSearchOverrides({
+                      query,
+                      expanded: { ...searchExpansion, [p.id]: !isOpen },
+                    });
+                  } else {
+                    setExpanded((prev) => ({ ...prev, [p.id]: !isOpen }));
+                  }
                 }}
               >
                 <ChevronRight size={13} className={isOpen ? "expanded" : ""} />
@@ -206,11 +198,13 @@ export function ProjectList({
                 <div className="project-conversations">
                   {!items.length && (
                     <p className="muted project-empty">
-                      {query
-                        ? "无匹配对话"
-                        : archived
-                          ? "暂无归档对话"
-                          : "暂无对话"}
+                      {!list
+                        ? "正在加载对话…"
+                        : query
+                          ? "无匹配对话"
+                          : archived
+                            ? "暂无归档对话"
+                            : "暂无对话"}
                     </p>
                   )}
                   {items.map((c) => (

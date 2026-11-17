@@ -1,12 +1,33 @@
 # 首版验证报告
 
+## 2026-11-17 · 衬线字体与 Windows 打包
+
+- 用临时项目和离线会话启动源码构建，检查深浅主题。Chromium 返回的实际字体为 Agent 正文和回复标题的 Noto Serif SC，仪表盘标题和对话列表的苹方，以及代码块的 Cascadia Mono 和中文回退字体 NSimSun。页面错误为 0。预览位于本地 `test-results/serif-preview`。
+- 直接运行打包程序复验深浅主题与字体，7 组仪表盘专项、12 组桌面集成和 SDK、SQLite、PowerShell PTY 探针通过。检测到本机已有安装，本次验证范围为直接运行打包程序。
+- Windows x64 安装包为 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,574,261 bytes，未签名，SHA-256 为 `1419d23bc7229aed2bb6c2eb453d57ab1cca59ba76bc534d57855f06b8ca8ac8`。
+
+## 2026-11-17 · 仪表盘与界面字体
+
+- 真实 Electron 窗口验证展开时的进度条、完整 token 数和百分比在仪表盘内同一行，收起后只显示进度条和百分比。两种状态下点击区域一致，覆盖四种窗口尺寸和深浅主题。
+- 通过浏览器字符宽度测量，验证消息输入用比例字体，Markdown 代码块、实际 Monaco 文件预览和 xterm 终端使用等宽字体。源码的 10 组界面专项和 7 组仪表盘专项均通过，页面错误为 0。证据位于本地 `test-results/dashboard-fonts`。
+- 直接运行打包程序复验 10 组界面专项、7 组仪表盘专项和 12 组集成，SDK、SQLite 和 PowerShell PTY 探针通过。此前两次源码集成因测试窗口关闭中断，完整集成结果采用最终打包版。
+- 该批安装包已归档为 `release/archive/Pi Agent Desktop Setup 0.1.17 (2026-11-17 dashboard fonts).exe`，大小 132,573,590 bytes，未签名，SHA-256 为 `72b39173d851979a2cbeb8f9c8f8aa015f8f7d988371591f30bc3e74b02a48fe`。验证范围为直接运行打包程序。
+
+## 2026-11-17 · 工作区布局与项目导航
+
+- 真实 Electron 窗口验证四条分隔线在偏心按下时无跳动，拖动位移误差小于 1 CSS 像素。页面重载后恢复分栏，最小窗口可以访问全部面板，文件预览高度达到下限后可用方向键调回。
+- 同一屏幕坐标可展开和收起仪表盘，验证了过渡帧、上下文数字、资源采样和输出速度。项目组在活动、非活动及搜索时均可展开和收起，按各自的索引显示对话。选择对话才切换工作区。
+- 专项使用临时 Agent 目录、项目与应用数据，走真实 SDK 和离线 Provider。证据位于本地 `test-results/workspace-layout`。
+- 直接运行打包程序复验 9 组界面专项和 7 组仪表盘专项，页面错误为 0。并行验证的一轮在既有思考流滚动断言处失败，单独复跑通过。SDK、SQLite 和 PowerShell PTY 运行探针通过。
+- 安装包大小为 132,573,114 bytes，未签名，SHA-256 为 `3771b95c68cbdd693b26b5e1efd16ef97e8f54b1d2730eb2e7ea71cc0dac715c`。验证范围为直接运行打包程序。
+
 ## 2026-11-09 · 0.1.17 Agent 管理与默认模型
 
 Agent 管理专项在源码版和打包版各通过 10 组，页面错误为 0。覆盖全局与项目配置互移、同名和外部改写冲突、描述写回、系统提示词空行和焦点描边。
 
 离线集成复现了旧版激活空模型 Agent 时从默认 `faux-2` 跳回基线 `faux-1`。修复后，源码版和打包版各通过 12 组集成，覆盖省略和留空、显式模型优先、实际回复模型、会话重开和失败回滚。另通过 20 项单测、M0、adapter 和 7 组桌面专项。验证证据位于本地 `test-results/agent-management` 和 `test-results/default-model`。
 
-本次提交沿用已验证的 Windows x64 安装包 `release/Pi Agent Desktop Setup 0.1.17.exe`。比对确认其中 22 个编译文件和 26 个迁移文件与当前源码构建一致。安装包未签名，大小 132,584,621 bytes，SHA-256 为 `b168645b9b3cc3099922aeb4f3ed3aac04f71e94767d8caa39319712b33de963`。验收范围为直接运行打包程序。
+该批 Windows x64 安装包已归档为 `release/archive/Pi Agent Desktop Setup 0.1.17 (2026-11-09 default model).exe`。比对确认其中 22 个编译文件和 26 个迁移文件与当时的源码构建一致。安装包未签名，大小 132,584,621 bytes，SHA-256 为 `b168645b9b3cc3099922aeb4f3ed3aac04f71e94767d8caa39319712b33de963`。验收范围为直接运行打包程序。
 
 ## 0.1.16：Strata 本机模型上下文同步（2026-11-05）
 

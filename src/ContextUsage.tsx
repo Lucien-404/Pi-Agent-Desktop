@@ -3,9 +3,11 @@ import type { Snapshot } from "../packages/contracts";
 export function ContextUsage({
   usage,
   compact = false,
+  showNumbers = !compact,
 }: {
   usage: Snapshot["contextUsage"];
   compact?: boolean;
+  showNumbers?: boolean;
 }) {
   const Container = compact ? "span" : "div";
   const limit = usage && usage.contextWindow > 0 ? usage.contextWindow : null;
@@ -29,7 +31,7 @@ export function ContextUsage({
           percent === null ? undefined : Math.min(100, Math.max(0, percent))
         }
       />
-      {!compact && (
+      {showNumbers && (
         <span className="context-numbers">
           {tokens === null ? "待计算" : Math.round(tokens).toLocaleString()} /{" "}
           {limit === null ? "未知" : limit.toLocaleString()} tokens

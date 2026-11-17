@@ -63,10 +63,11 @@ pi-agent-desktop/
 │   ├── editor-files.ts               # 编辑草稿、自动保存计时、并发应答和磁盘版本刷新
 │   ├── agent-status.ts               # 原生工作状态文案和 pi-subagents RPC widget 有界文本转换
 │   ├── ContextUsage.tsx              # SDK 上下文估计/实际模型窗口的进度与数字展示，保留未知状态
-│   ├── Dashboard.tsx                 # 输入区上方资源/token 速度/完整上下文数字与百分比
+│   ├── Dashboard.tsx                 # 固定位置的上下文进度按钮、向上展开的资源和输出速度
+│   ├── PaneDivider.tsx               # 分栏指针捕获、键盘调整及相邻面板最小尺寸约束
 │   ├── OutputDisclosure.tsx          # 原生可访问折叠、右侧悬停箭头、懒展示与思考滚动跟随
 │   ├── tool-presentation.ts          # 工具参数转可读内容，保留真实换行/代码转义和未知字段
-│   ├── Projects.tsx                  # 项目命名/目录选择、折叠项目与对话导航
+│   ├── Projects.tsx                  # 项目命名/目录选择、独立折叠及按项目显示对话索引
 │   ├── Panels.tsx                    # Agent 配置/权限表单、运行时设置和项目设置
 │   ├── FileMenu.tsx                  # 主题文件右键菜单、键盘定位和可重试的文件名表单
 │   ├── Editor.tsx                    # 懒加载 Monaco、Worker、文本编辑/Diff、主题与行号定位
@@ -150,7 +151,7 @@ pi-agent-desktop/
 │   ├── interface.mjs                 # 原生菜单、无卡片输出、设置/Agent 管理、动态模型窗口及重启专项
 │   ├── workspace-improvements.mjs   # Agent 独立滚动/提示词/源窗口、默认项、文件右键及统一滚动条
 │   ├── dashboard.mjs                 # 暂停/草稿、指导、实际资源、原生 token 速度与八种主题尺寸
-│   ├── immersion.mjs                 # 实际展开/收起帧、菜单键盘、工具内容、SDK 思考跟随及六主题尺寸
+│   ├── immersion.mjs                 # 工作区分隔线、项目导航、折叠动画、工具内容及 SDK 思考跟随
 │   ├── agent-status.mjs              # 原生状态/RPC widget、真实工具、取消/项目隔离与六种主题尺寸
 │   ├── ida-compat.mjs                # 失效引用、全局/项目写回、快照重载与 IDA 状态离线专项
 │   ├── terminal-copy.mjs             # 实际鼠标复制/清除高亮/粘贴、系统剪贴板与输入门控专项

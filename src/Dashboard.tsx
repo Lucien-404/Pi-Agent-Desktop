@@ -1,11 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import {
-  Cpu,
-  CircuitBoard,
-  MemoryStick,
-  Activity,
-  ChevronDown,
-} from "lucide-react";
+import { Cpu, CircuitBoard, MemoryStick, Activity } from "lucide-react";
 import type { Snapshot, SystemMetrics } from "../packages/contracts";
 import { api } from "./state";
 import { ContextUsage } from "./ContextUsage";
@@ -53,32 +47,20 @@ export function Dashboard({ snapshot }: { snapshot?: Snapshot }) {
     gpu?.sampledAt != null && Date.now() - gpu.sampledAt < 15000;
   return (
     <section
-      className={`dashboard${expanded ? " is-expanded" : " is-collapsed"}`}
+      className={expanded ? "dashboard is-expanded" : "dashboard"}
       aria-label="运行仪表盘"
     >
-      <button
-        type="button"
-        className="dashboard-toggle"
-        aria-label={expanded ? "收起运行仪表盘" : "展开运行仪表盘"}
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        title={expanded ? "收起仪表盘" : "点击展开仪表盘"}
-        onClick={() => setExpanded((value) => !value)}
+      <div
+        id={panelId}
+        className="dashboard-details"
+        hidden={!expanded}
+        inert={!expanded}
       >
-        {expanded ? (
+        <div className="dashboard-details-content">
           <span className="dashboard-heading">
             <span>运行仪表盘</span>
-            <small>
-              {available ? "本机资源" : "资源暂不可用"}
-              <ChevronDown size={12} aria-hidden="true" />
-            </small>
+            {!available && <small>资源暂不可用</small>}
           </span>
-        ) : (
-          <ContextUsage usage={snapshot?.contextUsage} compact />
-        )}
-      </button>
-      <div id={panelId} className="dashboard-details" hidden={!expanded}>
-        <>
           <div className="dashboard-resources">
             <div
               className="dashboard-metric"
@@ -140,9 +122,23 @@ export function Dashboard({ snapshot }: { snapshot?: Snapshot }) {
               </small>
             </div>
           </div>
-          <ContextUsage usage={snapshot?.contextUsage} />
-        </>
+        </div>
       </div>
+      <button
+        type="button"
+        className="dashboard-toggle"
+        aria-label={expanded ? "收起运行仪表盘" : "展开运行仪表盘"}
+        aria-expanded={expanded}
+        aria-controls={panelId}
+        title={expanded ? "收起仪表盘" : "点击展开仪表盘"}
+        onClick={() => setExpanded((value) => !value)}
+      >
+        <ContextUsage
+          usage={snapshot?.contextUsage}
+          compact
+          showNumbers={expanded}
+        />
+      </button>
     </section>
   );
 }

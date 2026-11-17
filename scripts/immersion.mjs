@@ -15,6 +15,7 @@ await Promise.all([
   mkdir(join(agentDir, "extensions"), { recursive: true }),
   mkdir(join(agentDir, "profiles"), { recursive: true }),
 ]);
+await writeFile(join(cwd, "typography.txt"), "WWWW iiii\n");
 await writeFile(
   join(agentDir, "profiles/Immersion.md"),
   "---\nname: Immersion\ndescription: offline UI fixture\ntools: []\nskills: []\nextensions: [immersion-fixture]\nmcp: []\n---\nOffline UI verification",
@@ -41,7 +42,7 @@ native.appendMessage(
         (_, i) => `思考 ${i + 1}：检查内容与换行，保留原始文字。`,
       ).join("\n"),
     ),
-    fauxText("已检查，可以写入文件。"),
+    fauxText("已检查，可以写入文件。\n\n```txt\nWWWW iiii\n```"),
   ]),
 );
 // A local scripted provider supplies real SDK thinking deltas; no network or credentials.
@@ -151,6 +152,19 @@ try {
   conversation = (
     await call("conversations.list", { projectId: project.id })
   )[0];
+  const otherDir = join(root, "另一个项目");
+  await mkdir(otherDir);
+  const other = await call("projects.add", {
+    path: otherDir,
+    name: "另一个项目",
+  });
+  const { conversation: otherConversation } = await call(
+    "conversations.create",
+    {
+      projectId: other.id,
+      title: "仅属于另一个项目的对话",
+    },
+  );
   await call("settings.save", {
     settings: {
       activeProject: project.id,
@@ -283,20 +297,53 @@ try {
     },
   );
   await check(
-    "dashboard and project conversations have intermediate opening/closing heights; expanded resource arrow points down",
+    "the expanded dashboard surrounds the original meter; dashboard and project lists animate",
     async () => {
       const dash = page.locator(".dashboard");
-      await motionSamples(dash, () =>
-        page.getByLabel("展开运行仪表盘", { exact: true }).click(),
+      const button = dash.locator(".dashboard-toggle");
+      const meter = button.locator("progress");
+      const original = await button.boundingBox();
+      const originalMeter = await meter.boundingBox();
+      const clickMeter = () =>
+        page.mouse.click(
+          original.x + original.width / 2,
+          original.y + original.height / 2,
+        );
+      await motionSamples(dash, clickMeter);
+      assert.equal(await button.getAttribute("aria-expanded"), "true");
+      assert.deepEqual(await button.boundingBox(), original);
+      const expandedMeter = await meter.boundingBox();
+      assert.equal(expandedMeter.x, originalMeter.x);
+      assert.equal(expandedMeter.y, originalMeter.y);
+      const tokenCounts = await button
+        .locator(".context-numbers")
+        .boundingBox();
+      const percentage = await button.locator(".context-percent").boundingBox();
+      assert(expandedMeter.x + expandedMeter.width <= tokenCounts.x);
+      assert(tokenCounts.x + tokenCounts.width <= percentage.x);
+      assert(
+        Math.abs(
+          expandedMeter.y +
+            expandedMeter.height / 2 -
+            tokenCounts.y -
+            tokenCounts.height / 2,
+        ) < 1,
       );
+      assert.equal(tokenCounts.y, percentage.y);
+      assert.equal(await dash.locator("progress:visible").count(), 1);
       assert.equal(
-        await dash.locator(".dashboard-heading svg").getAttribute("class"),
-        "lucide lucide-chevron-down",
+        await dash.evaluate((el) => getComputedStyle(el).backgroundColor),
+        await page
+          .locator(".composer")
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
       );
-      await motionSamples(dash, () =>
-        page.getByLabel("收起运行仪表盘", { exact: true }).click(),
-      );
-      const group = page.locator(".project-group").first();
+      await motionSamples(dash, clickMeter);
+      assert.equal(await button.getAttribute("aria-expanded"), "false");
+      assert.deepEqual(await button.boundingBox(), original);
+      assert.deepEqual(await meter.boundingBox(), originalMeter);
+      const group = page.locator(".project-group").filter({
+        has: page.getByLabel(`展开项目 ${project.name}`, { exact: true }),
+      });
       const toggle = group.locator(".project-toggle");
       await motionSamples(group, () => toggle.click());
       assert.equal(await toggle.getAttribute("aria-expanded"), "false");
@@ -305,6 +352,62 @@ try {
         "",
       );
       await motionSamples(group, () => toggle.click());
+    },
+  );
+  await check(
+    "project toggles preserve the current conversation and always show their own indexed rows",
+    async () => {
+      const breadcrumb = page.locator(".breadcrumb");
+      const toggle = page.getByLabel(`展开项目 ${other.name}`, { exact: true });
+      const otherGroup = page.locator(".project-group").filter({ has: toggle });
+      const title = otherGroup.getByTitle(otherConversation.title, {
+        exact: true,
+      });
+      const send = page.getByRole("button", { name: "发送消息", exact: true });
+      assert.equal(await send.locator(".lucide-arrow-up").count(), 1);
+      await toggle.click();
+      await title.waitFor();
+      assert.deepEqual(
+        await otherGroup.locator(".conversation-open").allTextContents(),
+        [otherConversation.title],
+      );
+      assert.equal(
+        await breadcrumb.getAttribute("data-project-id"),
+        project.id,
+      );
+      assert((await breadcrumb.innerText()).includes(conversation.title));
+      await toggle.click();
+      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+      assert.equal(
+        await breadcrumb.getAttribute("data-project-id"),
+        project.id,
+      );
+      await toggle.click();
+      await title.click();
+      await page.waitForFunction(
+        (expected) =>
+          document.querySelector(".breadcrumb")?.textContent.includes(expected),
+        otherConversation.title,
+      );
+      assert.equal(await breadcrumb.getAttribute("data-project-id"), other.id);
+      assert.deepEqual(
+        await otherGroup.locator(".conversation-open").allTextContents(),
+        [otherConversation.title],
+      );
+      await page.getByTitle(conversation.title, { exact: true }).click();
+      await page.locator(".thinking summary").first().waitFor();
+      const search = page.getByPlaceholder("搜索对话");
+      await search.fill(otherConversation.title);
+      assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+      await toggle.click();
+      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+      await toggle.click();
+      await title.waitFor();
+      assert.equal(
+        await breadcrumb.getAttribute("data-project-id"),
+        project.id,
+      );
+      await search.clear();
     },
   );
   await check(
@@ -401,6 +504,49 @@ try {
     },
   );
   await check(
+    "interface text uses a proportional font and Markdown, Monaco and xterm use a shared monospaced stack",
+    async () => {
+      await page
+        .getByRole("button", { name: "typography.txt", exact: true })
+        .click();
+      await page.getByTitle("新建 PowerShell 终端", { exact: true }).click();
+      const surfaces = [
+        [page.getByLabel("消息输入"), false],
+        [
+          page.locator(".assistant pre code").filter({ hasText: "WWWW iiii" }),
+          true,
+        ],
+        [page.locator(".monaco-editor .view-lines"), true],
+        [page.locator(".xterm-rows"), true],
+      ];
+      for (const [surface, monospaced] of surfaces) {
+        const measured = await surface.evaluate((el) => {
+          const { fontFamily } = getComputedStyle(el);
+          const canvas = document.createElement("canvas").getContext("2d");
+          canvas.font = `16px ${fontFamily}`;
+          return {
+            fontFamily,
+            widthDifference: Math.abs(
+              canvas.measureText("WWWW").width -
+                canvas.measureText("iiii").width,
+            ),
+          };
+        });
+        assert.match(
+          measured.fontFamily,
+          monospaced ? /Cascadia Mono/ : /PingFang SC/,
+        );
+        assert.equal(
+          measured.widthDifference < 0.1,
+          monospaced,
+          measured.fontFamily,
+        );
+      }
+      await shot("typography");
+      await page.getByLabel("关闭终端", { exact: true }).click();
+    },
+  );
+  await check(
     "six theme/size layouts, transparent scroll tracks and reduced-motion preference",
     async () => {
       for (const theme of ["dark", "light"]) {
@@ -455,6 +601,103 @@ try {
           .locator(".dashboard-details")
           .evaluate((el) => getComputedStyle(el).transitionDuration),
         "0s",
+      );
+    },
+  );
+  await check(
+    "four dividers track the pointer, respect minimum sizes and restore on reload",
+    async () => {
+      const dividers = [
+        ["调整左栏宽度", "x", 30],
+        ["调整聊天与文件预览宽度", "x", 45],
+        ["调整项目与文件列表高度", "y", -35],
+        ["调整文件预览与终端高度", "y", -50],
+      ];
+      const final = [];
+      for (const [label, axis, delta] of dividers) {
+        const handle = page.getByRole("separator", {
+          name: label,
+          exact: true,
+        });
+        const before = await handle.boundingBox();
+        // Grab 1px into the handle to verify that an off-center grab doesn't jump.
+        const x = before.x + (axis === "x" ? 1 : before.width / 2);
+        const y = before.y + (axis === "y" ? 1 : before.height / 2);
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        assert.deepEqual(await handle.boundingBox(), before);
+        await page.mouse.move(
+          x + (axis === "x" ? delta : 0),
+          y + (axis === "y" ? delta : 0),
+          { steps: 5 },
+        );
+        assert(
+          Math.abs((await handle.boundingBox())[axis] - before[axis] - delta) <
+            1,
+          label,
+        );
+        await page.mouse.up();
+        const after = await handle.boundingBox();
+        assert(Math.abs(after[axis] - before[axis] - delta) < 1, label);
+        final.push(after[axis]);
+      }
+      await page.waitForFunction(async (id) => {
+        const settings = await window.desktop.invoke("settings.get", {});
+        return (
+          Object.keys(settings.workspaces?.[id]?.paneSizes ?? {}).length === 4
+        );
+      }, project.id);
+      await page.reload();
+      await page.locator(".thinking summary").first().waitFor();
+      for (const [i, [label, axis]] of dividers.entries()) {
+        const handle = page.getByRole("separator", {
+          name: label,
+          exact: true,
+        });
+        assert(
+          Math.abs((await handle.boundingBox())[axis] - final[i]) < 1,
+          label,
+        );
+      }
+      const narrowWidth = await app.evaluate(({ BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows()[0];
+        window.setSize(880, 600);
+        return window.getContentSize()[0];
+      });
+      await page.waitForFunction((width) => innerWidth === width, narrowWidth);
+      for (const [label] of dividers)
+        assert(
+          await page
+            .getByRole("separator", { name: label, exact: true })
+            .isVisible(),
+        );
+      assert(await page.locator(".terminal-pane").isVisible());
+      const editor = page.locator(".editor-pane");
+      assert(await editor.isVisible());
+      const terminalDivider = page.getByRole("separator", {
+        name: "调整文件预览与终端高度",
+      });
+      const bounds = await terminalDivider.boundingBox();
+      await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 2);
+      await page.mouse.down();
+      await page.mouse.move(bounds.x + bounds.width / 2, 60);
+      await page.mouse.up();
+      assert.equal(await editor.evaluate((el) => el.offsetHeight), 130);
+      await terminalDivider.press("ArrowDown");
+      assert.equal(await editor.evaluate((el) => el.offsetHeight), 146);
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.getByLabel("工作区布局").selectOption("chat");
+      assert.equal(await page.locator(".workspace-pane").isVisible(), false);
+      await page.getByTitle("切换左栏", { exact: true }).click();
+      assert.equal(
+        await page
+          .getByRole("separator", { name: "调整左栏宽度", exact: true })
+          .isVisible(),
+        false,
       );
     },
   );

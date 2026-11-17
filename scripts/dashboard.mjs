@@ -254,7 +254,7 @@ try {
     },
   );
   await check(
-    "dashboard and composer fit six theme/size combinations plus compact window",
+    "dashboard, composer and single-row context usage fit all eight theme and window combinations",
     async () => {
       for (const [width, height] of [
         [1280, 800],
@@ -280,8 +280,27 @@ try {
               composer = document.querySelector(".composer");
             const a = dashboard.getBoundingClientRect(),
               b = composer.getBoundingClientRect();
+            const contextRow = dashboard.querySelector(".dashboard-toggle");
+            const contextBounds = Array.from(
+              contextRow.querySelectorAll(
+                "progress, .context-numbers, .context-percent",
+              ),
+              (el) => el.getBoundingClientRect(),
+            );
+            const centers = contextBounds.map(
+              (rect) => rect.y + rect.height / 2,
+            );
             return {
               fits: a.top >= 0 && b.bottom <= innerHeight && a.bottom <= b.top,
+              contextFits:
+                contextBounds.length === 3 &&
+                Math.max(...centers) - Math.min(...centers) < 1 &&
+                contextBounds.every(
+                  (rect) =>
+                    rect.width > 0 &&
+                    rect.left >= a.left &&
+                    rect.right <= a.right,
+                ),
               dashboardOverflow: dashboard.scrollWidth > dashboard.clientWidth,
               documentOverflow:
                 document.documentElement.scrollWidth > innerWidth,
@@ -289,6 +308,7 @@ try {
           });
           assert.deepEqual(layout, {
             fits: true,
+            contextFits: true,
             dashboardOverflow: false,
             documentOverflow: false,
           });

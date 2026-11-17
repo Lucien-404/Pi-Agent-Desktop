@@ -27,6 +27,7 @@ import {
   Sun,
   Moon,
   Send,
+  ArrowUp,
   Pause,
   Archive,
   RefreshCw,
@@ -57,6 +58,7 @@ import {
 import { SettingsPanel } from "./Panels";
 import { ContextUsage } from "./ContextUsage";
 import { Dashboard } from "./Dashboard";
+import { PaneDivider } from "./PaneDivider";
 import { NewProject, ProjectList } from "./Projects";
 import Terminal, { terminalBacklog } from "./Terminal";
 import type {
@@ -82,10 +84,14 @@ type Modal = { title: string; body: ReactNode; onCancel?: () => void };
 type WorkspaceLayout = {
   layout?: string;
   chatWidth?: number;
+  paneSizes?: PaneSizes;
   tabs?: string[];
   activeTab?: string;
   activeConversation?: string;
 };
+type PaneSizes = Partial<
+  Record<"sidebar" | "workspace" | "projects" | "terminal", number>
+>;
 function Dialog({ modal, onClose }: { modal: Modal; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -454,7 +460,8 @@ function App() {
     [selectedRound, setSelectedRound] = useState<Round>(),
     [nodePreview, setNodePreview] = useState(false),
     [unread, setUnread] = useState(false),
-    [chatWidth, setChatWidth] = useState(45),
+    [legacyChatWidth, setLegacyChatWidth] = useState<number>(),
+    [paneSizes, setPaneSizes] = useState<PaneSizes>({}),
     [diffBase, setDiffBase] = useState<{ oid: string; title: string }>(),
     [loadingProject, setLoadingProject] = useState(false);
   const messages = useRef<HTMLDivElement>(null),
@@ -463,6 +470,8 @@ function App() {
     draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined),
     settingsRef = useRef<Record<string, unknown>>({});
   const submitting = useRef(false);
+  const listRequests = useRef(new Map<string, symbol>());
+  const projectSelection = useRef<symbol>(undefined);
   const tab = tabs.find(
       (t) => t.key === activeTab && t.projectId === project?.id,
     ),
@@ -485,19 +494,34 @@ function App() {
   };
   const refreshList = async (projectId = project?.id, sync = false) => {
     if (!projectId) return;
-    const conversations = await api.invoke<Conversation[]>(
-      sync ? "conversations.sync" : "conversations.list",
-      { projectId },
-    );
-    if (useApp.getState().project?.id === projectId)
-      state.set({ conversations });
-    else state.set({ projects: [...useApp.getState().projects] });
+    const request = Symbol();
+    listRequests.current.set(projectId, request);
+    try {
+      const conversations = await api.invoke<Conversation[]>(
+        sync ? "conversations.sync" : "conversations.list",
+        { projectId },
+      );
+      const store = useApp.getState();
+      if (listRequests.current.get(projectId) === request) {
+        store.set({
+          conversationsByProject: {
+            ...store.conversationsByProject,
+            [projectId]: conversations,
+          },
+        });
+      }
+      return conversations;
+    } finally {
+      if (listRequests.current.get(projectId) === request)
+        listRequests.current.delete(projectId);
+    }
   };
   const refreshGit = async () => {
     if (project)
       setGit(await api.invoke("git.inspect", { projectId: project.id }));
   };
   const openConversation = async (c: Conversation) => {
+    if (useApp.getState().project?.id !== c.projectId) return;
     const current = useApp.getState().conversation;
     const sameSelection = current?.id === c.id;
     if (!sameSelection) setDraft(c.draft);
@@ -532,6 +556,11 @@ function App() {
       await openConversation(selectedConversation);
       return;
     }
+    const request = Symbol();
+    projectSelection.current = request;
+    const isCurrent = () =>
+      projectSelection.current === request &&
+      useApp.getState().project?.id === p.id;
     setDiffBase(undefined);
     setLoadingProject(true);
     const workspace = (
@@ -540,18 +569,17 @@ function App() {
     setLayout(
       workspace?.layout || String(settingsRef.current.layout || "full"),
     );
-    setChatWidth(
-      workspace?.chatWidth || Number(settingsRef.current.chatWidth) || 45,
+    setLegacyChatWidth(
+      workspace?.chatWidth ||
+        Number(settingsRef.current.chatWidth) ||
+        undefined,
     );
+    setPaneSizes(workspace?.paneSizes ?? {});
     state.set({ project: p, conversation: undefined });
     setGit(undefined);
     setDraft("");
-    const conversations = await api.invoke<Conversation[]>(
-      "conversations.sync",
-      { projectId: p.id },
-    );
-    if (useApp.getState().project?.id !== p.id) return;
-    state.set({ conversations });
+    const conversations = (await refreshList(p.id, true)) ?? [];
+    if (!isCurrent()) return;
     saveSettings({ activeProject: p.id });
     const saved =
       selectedConversation ||
@@ -562,14 +590,18 @@ function App() {
               settingsRef.current.activeConversation) && !c.archived,
       ) ||
       conversations.find((c) => !c.archived);
-    if (saved && !useApp.getState().conversation) await openConversation(saved);
-    if (useApp.getState().project?.id !== p.id) return;
+    if (saved && !useApp.getState().conversation)
+      await openConversation(saved);
+    if (!isCurrent()) return;
     const drafts = await api.invoke<Record<string, string>>("files.drafts", {
       projectId: p.id,
     });
-    const paths = new Set([...(workspace?.tabs ?? []), ...Object.keys(drafts)]);
+    const paths = new Set([
+      ...(workspace?.tabs ?? []),
+      ...Object.keys(drafts),
+    ]);
     for (const path of paths) {
-      if (useApp.getState().project?.id !== p.id) return;
+      if (!isCurrent()) return;
       if (editorTab(p.id + ":" + path)) continue;
       try {
         const restored = await loadEditorTab(
@@ -577,14 +609,15 @@ function App() {
           path,
           Object.hasOwn(drafts, path) ? drafts[path] : undefined,
         );
-        if (useApp.getState().project?.id !== p.id) return;
+        if (!isCurrent()) return;
         if (!editorTab(restored.key))
           state.set({ tabs: [...useApp.getState().tabs, restored] });
       } catch (error) {
-        if ((error as { code?: string }).code !== "FILE_MISSING") report(error);
+        if ((error as { code?: string }).code !== "FILE_MISSING")
+          report(error);
       }
     }
-    if (useApp.getState().project?.id !== p.id) return;
+    if (!isCurrent()) return;
     state.set({
       activeTab:
         (workspace?.activeTab &&
@@ -592,31 +625,33 @@ function App() {
         useApp.getState().tabs.find((t) => t.projectId === p.id)?.key,
     });
     void api
-      .invoke<{ profiles: ProfileItem[] }>("profiles.list", { projectId: p.id })
+      .invoke<{ profiles: ProfileItem[] }>("profiles.list", {
+        projectId: p.id,
+      })
       .then((c) => {
-        if (useApp.getState().project?.id === p.id) setProfiles(c.profiles);
+        if (isCurrent()) setProfiles(c.profiles);
       })
       .catch(report);
     try {
       const next = await api.invoke<typeof git>("git.inspect", {
         projectId: p.id,
       });
-      if (useApp.getState().project?.id === p.id) setGit(next);
+      if (isCurrent()) setGit(next);
     } finally {
-      if (useApp.getState().project?.id === p.id)
-        setLoadingProject(false);
+      if (isCurrent()) setLoadingProject(false);
     }
   };
   const newConversation = async (target = project) => {
     if (!target) return;
     if (useApp.getState().project?.id !== target.id) await openProject(target);
+    if (useApp.getState().project?.id !== target.id) return;
     const result = await api.invoke<{
       conversation: Conversation;
       snapshot: Snapshot;
     }>("conversations.create", { projectId: target.id });
-    if (useApp.getState().project?.id !== result.conversation.projectId) return;
-    await refreshList();
+    await refreshList(target.id);
     state.accept(result.conversation.id, result.snapshot);
+    if (useApp.getState().project?.id !== target.id) return;
     await openConversation(result.conversation);
     composer.current?.focus();
   };
@@ -725,11 +760,16 @@ function App() {
       return;
     }
     const projects = await api.invoke<Project[]>("projects.list");
+    const conversationsByProject = {
+      ...useApp.getState().conversationsByProject,
+    };
+    delete conversationsByProject[target.id];
+    listRequests.current.delete(target.id);
     const remainingTabs = useApp
       .getState()
       .tabs.filter((t) => t.projectId !== target.id);
     if (useApp.getState().project?.id !== target.id) {
-      state.set({ projects, tabs: remainingTabs });
+      state.set({ projects, conversationsByProject, tabs: remainingTabs });
       setModal(undefined);
       return;
     }
@@ -738,7 +778,7 @@ function App() {
       projects,
       project: undefined,
       conversation: undefined,
-      conversations: [],
+      conversationsByProject,
       tabs: remainingTabs,
       activeTab: undefined,
       error: undefined,
@@ -797,10 +837,17 @@ function App() {
     if (!conversation) return;
     clearTimeout(draftTimer.current);
     const id = conversation.id;
+    const { conversationsByProject } = useApp.getState();
+    const list = conversationsByProject[conversation.projectId];
     state.set({
-      conversations: state.conversations.map((c) =>
-        c.id === id ? { ...c, draft: value } : c,
-      ),
+      ...(list && {
+        conversationsByProject: {
+          ...conversationsByProject,
+          [conversation.projectId]: list.map((c) =>
+            c.id === id ? { ...c, draft: value } : c,
+          ),
+        },
+      }),
       conversation: { ...conversation, draft: value },
     });
     void api
@@ -1329,6 +1376,9 @@ function App() {
     setTheme(value);
     saveSettings({ theme: value });
   };
+  const resizePane = (pane: keyof PaneSizes, size: number) => {
+    setPaneSizes((previous) => ({ ...previous, [pane]: size }));
+  };
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
@@ -1336,11 +1386,25 @@ function App() {
     if (project && !loadingProject)
       persistWorkspace(project.id, {
         layout,
-        chatWidth,
+        paneSizes,
         tabs: workspaceTabs,
         activeTab: tab?.data.path,
       });
-  }, [project?.id, loadingProject, workspaceTabs, tab?.data.path, layout, chatWidth]);
+  }, [
+    project?.id,
+    loadingProject,
+    workspaceTabs,
+    tab?.data.path,
+    layout,
+    paneSizes,
+  ]);
+  useEffect(() => {
+    const lists = useApp.getState().conversationsByProject;
+    for (const p of state.projects) {
+      if (!lists[p.id] && !listRequests.current.has(p.id))
+        void refreshList(p.id).catch(report);
+    }
+  }, [state.projects]);
   useEffect(() => {
     void (async () => {
       const settings =
@@ -1371,7 +1435,7 @@ function App() {
       });
       setTheme(String(settings.theme || "dark"));
       setLayout(String(settings.layout || "full"));
-      setChatWidth(Number(settings.chatWidth) || 45);
+      setLegacyChatWidth(Number(settings.chatWidth) || undefined);
       const projects = await api.invoke<Project[]>("projects.list");
       state.set({ projects });
       setRuntime(await api.invoke("runtime.inspect"));
@@ -1520,7 +1584,9 @@ function App() {
           ) {
             const projectId =
               event.projectId ||
-              store.conversations.find((c) => c.id === id)?.projectId;
+              Object.entries(store.conversationsByProject).find(([, list]) =>
+                list?.some((c) => c.id === id),
+              )?.[0];
             void (async () => {
               if (store.conversation?.id === id)
                 await api.invoke("conversations.update", {
@@ -1697,7 +1763,16 @@ function App() {
   return (
     <div
       className={"app layout-" + layout + (sidebar ? "" : " no-sidebar")}
-      style={{ "--chat-width": chatWidth + "%" } as React.CSSProperties}
+      style={
+        {
+          "--chat-width":
+            legacyChatWidth == null ? undefined : legacyChatWidth + "%",
+          "--sidebar-width":
+            paneSizes.sidebar == null ? undefined : paneSizes.sidebar + "px",
+          "--workspace-width":
+            paneSizes.workspace == null ? undefined : paneSizes.workspace + "%",
+        } as React.CSSProperties
+      }
     >
       <header>
         <span className="brand">
@@ -1774,136 +1849,160 @@ function App() {
           </button>
         </div>
       </header>
-      <aside className="sidebar">
-        <button
-          className="new-project-button"
-          onClick={() => void chooseProject()}
-        >
-          <Plus size={16} />
-          新建项目
-        </button>
-        <div className="section-head">
-          <span>项目</span>
-          <div>
-            <button
-              title="同步 Pi 会话"
-              disabled={!project}
-              onClick={() => void refreshList(undefined, true).catch(report)}
-            >
-              <RefreshCw size={14} />
-            </button>
-            <button
-              title="导入 Pi 会话"
-              disabled={!project}
-              onClick={() => {
-                if (project)
-                  void api
-                    .invoke<Conversation | null>("conversations.import", {
-                      projectId: project.id,
-                    })
-                    .then(async (c) => {
-                      if (c) {
-                        await refreshList();
-                        await openConversation(c);
-                      }
-                    })
-                    .catch(report);
-              }}
-            >
-              <Import size={14} />
-            </button>
-            <button
-              title={archived ? "查看活动对话" : "查看归档"}
-              onClick={() => setArchived(!archived)}
-            >
-              <Archive size={14} />
-            </button>
-          </div>
-        </div>
-        <label className="search">
-          <Search size={14} />
-          <input
-            placeholder="搜索对话"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <ProjectList
-          projects={state.projects}
-          project={project}
-          conversation={conversation}
-          conversations={state.conversations}
-          query={query}
-          archived={archived}
-          onOpen={openProject}
-          onNew={newConversation}
-          onDelete={confirmDeleteProject}
-          onConversationDelete={deleteConversation}
-          onRename={(c) =>
-            setModal({
-              title: "重命名对话",
-              body: (
-                <TextDialog
-                  label="标题"
-                  value={c.title}
-                  onSubmit={(title) => {
-                    void api
-                      .invoke("conversations.update", {
-                        conversationId: c.id,
-                        title,
-                      })
-                      .then(() => refreshList(c.projectId))
-                      .catch(report);
-                    setModal(undefined);
-                  }}
-                />
-              ),
-            })
-          }
-        />
-        <div
-          className="section-head files-heading"
-          onContextMenu={(event) => showFileMenu(event)}
-        >
-          <span>
-            <Files size={14} />
-            文件
-          </span>
+      <aside
+        className="sidebar"
+        style={
+          {
+            "--projects-height":
+              paneSizes.projects == null ? undefined : paneSizes.projects + "%",
+          } as React.CSSProperties
+        }
+      >
+        <section className="projects-pane">
           <button
-            title="快速打开文件"
-            onClick={() =>
+            className="new-project-button"
+            onClick={() => void chooseProject()}
+          >
+            <Plus size={16} />
+            新建项目
+          </button>
+          <div className="section-head">
+            <span>项目</span>
+            <div>
+              <button
+                title="同步 Pi 会话"
+                disabled={!project}
+                onClick={() => void refreshList(undefined, true).catch(report)}
+              >
+                <RefreshCw size={14} />
+              </button>
+              <button
+                title="导入 Pi 会话"
+                disabled={!project}
+                onClick={() => {
+                  if (project)
+                    void api
+                      .invoke<Conversation | null>("conversations.import", {
+                        projectId: project.id,
+                      })
+                      .then(async (c) => {
+                        if (c) {
+                          await refreshList();
+                          await openConversation(c);
+                        }
+                      })
+                      .catch(report);
+                }}
+              >
+                <Import size={14} />
+              </button>
+              <button
+                title={archived ? "查看活动对话" : "查看归档"}
+                onClick={() => setArchived(!archived)}
+              >
+                <Archive size={14} />
+              </button>
+            </div>
+          </div>
+          <label className="search">
+            <Search size={14} />
+            <input
+              placeholder="搜索对话"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <ProjectList
+            projects={state.projects}
+            project={project}
+            conversation={conversation}
+            conversations={state.conversationsByProject}
+            query={query}
+            archived={archived}
+            onOpen={openProject}
+            onNew={newConversation}
+            onDelete={confirmDeleteProject}
+            onConversationDelete={deleteConversation}
+            onRename={(c) =>
               setModal({
-                title: "快速打开文件",
+                title: "重命名对话",
                 body: (
                   <TextDialog
-                    label="相对路径"
-                    onSubmit={(path) => {
-                      void openFile(path).catch(report);
+                    label="标题"
+                    value={c.title}
+                    onSubmit={(title) => {
+                      void api
+                        .invoke("conversations.update", {
+                          conversationId: c.id,
+                          title,
+                        })
+                        .then(() => refreshList(c.projectId))
+                        .catch(report);
                       setModal(undefined);
                     }}
                   />
                 ),
               })
             }
+          />
+        </section>
+        <PaneDivider
+          label="调整项目与文件列表高度"
+          variable="--projects-height"
+          onResize={(size) => resizePane("projects", size)}
+        />
+        <section className="files-pane">
+          <div
+            className="section-head files-heading"
+            onContextMenu={(event) => showFileMenu(event)}
           >
-            <Search size={14} />
-          </button>
-        </div>
-        <div
-          className="directory-scroll"
-          onContextMenu={(event) => showFileMenu(event)}
-        >
-          {project ? (
-            <FileTree
-              project={project}
-              onOpen={(path) => void openFile(path).catch(report)}
-              onContextMenu={showFileMenu}
-            />
-          ) : (
-            <p className="muted">添加项目后浏览文件</p>
-          )}
-        </div>
+            <span>
+              <Files size={14} />
+              文件
+            </span>
+            <button
+              title="快速打开文件"
+              onClick={() =>
+                setModal({
+                  title: "快速打开文件",
+                  body: (
+                    <TextDialog
+                      label="相对路径"
+                      onSubmit={(path) => {
+                        void openFile(path).catch(report);
+                        setModal(undefined);
+                      }}
+                    />
+                  ),
+                })
+              }
+            >
+              <Search size={14} />
+            </button>
+          </div>
+          <div
+            className="directory-scroll"
+            onContextMenu={(event) => showFileMenu(event)}
+          >
+            {project ? (
+              <FileTree
+                project={project}
+                onOpen={(path) => void openFile(path).catch(report)}
+                onContextMenu={showFileMenu}
+              />
+            ) : (
+              <p className="muted">添加项目后浏览文件</p>
+            )}
+          </div>
+        </section>
       </aside>
+      <PaneDivider
+        label="调整左栏宽度"
+        variable="--sidebar-width"
+        vertical
+        pixels
+        onResize={(size) => resizePane("sidebar", size)}
+      />
       <main className="conversation-pane">
         <div className="pane-tabs">
           <button
@@ -2502,27 +2601,27 @@ function App() {
                   });
               }}
             >
-              {running ? <Pause size={15} /> : <Send size={15} />}
+              {running ? <Pause size={15} /> : <ArrowUp size={15} />}
             </button>
           </div>
         </div>
       </main>
-      <div
-        className="resize-handle"
-        title="调整聊天宽度"
-        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-        onPointerMove={(e) => {
-          if (e.buttons === 1)
-            setChatWidth(
-              Math.max(
-                30,
-                Math.min(55, (e.clientX / window.innerWidth) * 100 - 20),
-              ),
-            );
-        }}
-        onPointerUp={() => saveSettings({ chatWidth })}
+      <PaneDivider
+        label="调整聊天与文件预览宽度"
+        variable="--workspace-width"
+        vertical
+        resizeNext
+        onResize={(size) => resizePane("workspace", size)}
       />
-      <aside className="workspace-pane">
+      <aside
+        className="workspace-pane"
+        style={
+          {
+            "--terminal-height":
+              paneSizes.terminal == null ? undefined : paneSizes.terminal + "%",
+          } as React.CSSProperties
+        }
+      >
         <section className="editor-pane">
           <div className="file-tabs">
             <span className="file-tabs-scroll">
@@ -2621,6 +2720,12 @@ function App() {
             </div>
           )}
         </section>
+        <PaneDivider
+          label="调整文件预览与终端高度"
+          variable="--terminal-height"
+          resizeNext
+          onResize={(size) => resizePane("terminal", size)}
+        />
         <section className="terminal-pane">
           <div className="section-head">
             <span>
