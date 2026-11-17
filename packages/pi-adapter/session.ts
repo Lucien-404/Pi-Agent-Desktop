@@ -84,7 +84,6 @@ export class PiSession {
   private streamTimer?: ReturnType<typeof setTimeout>;
   private partial?: Message;
   private uiPending = new Map<string, (v: string | boolean | null) => void>();
-  private pi?: ExtensionAPI;
   private extensionErrors: string[] = [];
   private activity = new ActivityTracker();
   private outputTracker = new OutputTracker();
@@ -342,7 +341,6 @@ export class PiSession {
         includeDefaults: false,
       });
       const infrastructure = (pi: ExtensionAPI) => {
-        this.pi = pi;
         if (!this.config.offline)
           installLocalModelContext(pi, modelRuntime, (model) => {
             if (!this.disposed && this.runtime && this.session.model === model)
@@ -359,9 +357,6 @@ export class PiSession {
           )
             return { block: true, reason: "Skill 未获授权" };
         });
-        pi.on("session_before_compact", () =>
-          profile ? undefined : undefined,
-        );
       };
       const resourceLoader: DefaultResourceLoader = new DefaultResourceLoader({
         cwd,

@@ -1,10 +1,10 @@
-# Pi Agent Desktop 0.1.16
+# Pi Agent Desktop 0.1.17
 
 Windows x64 桌面工作区，使用真实 Pi 1.2.0 SDK。Electron Renderer 没有 Node 权限；模型请求、工具、原生会话树和扩展生命周期在独立 Pi Host 执行。
 
 ## 安装与启动
 
-运行 release 中的 `Pi Agent Desktop Setup 0.1.16.exe`（未签名）。安装不要求修改全局 Pi。用户项目、Pi 认证和会话不会在卸载时自动删除。本版本只生成安装包，新增验收见 TEST_REPORT。0.1.2 遗留安装登记及卸载限制仍保留。
+运行 release 中的 `Pi Agent Desktop Setup 0.1.17.exe`（未签名）。安装使用应用自带的 Pi。卸载后保留用户项目、Pi 认证和会话。最新验收范围及旧版安装登记见 [验证报告](docs/TEST_REPORT.md)。
 
 历史 0.1.2 的卸载验证因全用户登记与管理员确认未完成，详见 TEST_REPORT。也可直接运行 `release/win-unpacked/Pi Agent Desktop.exe`。升级已有全用户安装时，Windows 可能要求管理员确认。
 

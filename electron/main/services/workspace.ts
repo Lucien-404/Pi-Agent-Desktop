@@ -1043,7 +1043,7 @@ export class Workspace {
         try {
           await this.closeHost(id);
           if (state.enabled) {
-            await rollbackFiles(current, state);
+            await rollbackFiles(state);
             this.saveState(p.id, state);
           }
           await this.getHost(id, {

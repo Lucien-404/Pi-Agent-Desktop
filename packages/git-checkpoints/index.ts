@@ -4,7 +4,6 @@ import {
   ensureRepository,
   ensureInitialCommit,
   snapshot,
-  createFileCommit,
 } from "./primitives";
 import { randomUUID, createHash } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
@@ -129,7 +128,7 @@ export async function switchFiles(
     return { ...state, branch, head: oid };
   });
 }
-export async function rollbackFiles(current: GitState, source: GitState) {
+export async function rollbackFiles(source: GitState) {
   if (
     !source.repo ||
     !source.branch ||
@@ -217,14 +216,4 @@ export async function previewDiff(state: GitState, oid: string) {
     diff: await git(state.repo!, ["diff", "--stat", oid, "--"]),
     files: await git(state.repo!, ["diff", "--name-status", oid, "--"]),
   };
-}
-export async function durableBackup(state: GitState) {
-  return withRepositoryTransaction(state.repo!, async () => {
-    await validate(state.repo!, state.branch);
-    const oid = await createFileCommit(
-      state.repo!,
-      await git(state.repo!, ["rev-parse", "HEAD"]),
-    );
-    return oid;
-  });
 }

@@ -1,6 +1,6 @@
 # Development
 
-Read IMPLEMENTATION_PLAN.md and docs/PROGRESS.md before changing behavior. This is an Electron desktop application with an isolated Pi SDK utility process, not a replacement agent loop.
+Read docs/ARCHITECTURE.md and docs/PROGRESS.md before changing behavior. This is an Electron desktop application with an isolated Pi SDK utility process, not a replacement agent loop.
 
 Use `npm ci`, `npm run typecheck`, `npm test`, `npm run test:integration`, `npm run build`, `npm run package:win`. Evidence scripts use temporary agent directories and offline providers. Never run tests with user credentials. Never edit neighboring plugins or global Pi.
 
@@ -11,7 +11,7 @@ Migrated code and tests retain their upstream licenses and attribution. Update p
 ## 接手顺序与当前基线
 
 1. 先看 `git status --short`，保留用户已有修改；再读本文件、`docs/PROGRESS.md` 和 `docs/TEST_REPORT.md`。
-2. `IMPLEMENTATION_PLAN.md` 是原始需求与执行清单，开头保留了规划时的“待执行”文字。当前实现状态以代码、阶段进度和实际验收证据为准，不能据该旧标题判断项目仍是空工程，也不能把所有计划细项视为已经完成。
+2. 当前实现以代码、阶段进度和实际验收证据为准。原始需求与首版执行清单保存在 Git 历史，可用 `git show 50efdc9379763e2bc3f0ebb97bf76484142fa697:IMPLEMENTATION_PLAN.md` 查阅。
 3. 改架构、权限、树导航或文件恢复前，阅读 `docs/ARCHITECTURE.md`、`docs/COMPATIBILITY.md`、`docs/RECOVERY.md`，再定位下面目录树中的实现与测试入口。
 4. 当前基线为 Windows x64、Node >=22.19、Pi 1.2.0、Electron 42.11.18、better-sqlite3 12.11.1、node-pty 1.1.0；精确依赖以 `package.json` 和 `package-lock.json` 为准。系统需能执行 Git 和 PowerShell。
 5. 首版有真实 SDK、桌面集成、恢复和安装验证，但商业模型、所有第三方扩展、全部 Windows 故障及长期压力场景并未穷尽。验收报告中的限制仍需保留。
@@ -23,7 +23,6 @@ Migrated code and tests retain their upstream licenses and attribution. Update p
 ```text
 pi-agent-desktop/
 ├── AGENTS.md                         # 开发与交接约束、目录地图、验证入口（本文件）
-├── IMPLEMENTATION_PLAN.md            # 原始需求、M0–M8 清单、不变量与测试矩阵
 ├── README.md                         # 面向使用者的安装、操作、开发与验证说明
 ├── log.md                            # 按日期记录实现、迁移、验证与已知限制
 ├── LICENSE                           # 本项目许可
@@ -225,8 +224,7 @@ pi-agent-desktop/
             ├── tree.png              # 对话树节点预览截图
             ├── agents.png            # Agent 配置表单截图
             ├── recovery-repaired.png # 0.1.1 历史手动流程截图，不代表当前界面
-            ├── legacy-session-migrated.png # 旧索引自动迁移、无恢复中心的实际窗口截图
-            └── e2e-failure.png        # 历史失败调试截图，不代表最终验收状态
+            └── legacy-session-migrated.png # 旧索引自动迁移、无恢复中心的实际窗口截图
 ```
 
 本地生成目录与文件不在上面的受控源码清单中；全新 checkout 可能不存在它们，不应手改生成文件代替修改源码。
@@ -324,7 +322,7 @@ node scripts/installer-smoke.mjs
 - 当前生产为 `utilityProcess.fork`、ESM Main、CJS preload、`asar:false`、未签名 Windows x64 NSIS。Host 路径是 `out/main/host.js`；Monaco Worker 必须随 renderer 资产分发。不要依赖开发机的绝对 node_modules 路径。
 - 不要把 Main 的 `app.whenReady()` 改成入口顶层 await；该 Electron ESM 组合已遇到 readiness 阻塞。保持已验证的异步初始化模式，变更时同时测 dev 与安装版。
 - `installer-smoke` 会实际安装和卸载测试程序，先检查已有安装（包括 DisplayName 的版本后缀）及非提权 token，显式 /currentuser，并用临时中文/空格目录；安装包名读取 package.json 版本。它比较安装入口与当前 `out` 的哈希，因此不能拿旧安装包测试新源码。0.1.2 曾因全用户登记导致卸载管理员确认被取消，保留的临时路径见 installer.json；不得清除登记或假称卸载通过，修订后的全流程须待该登记通过授权清理后重跑。
-- 证据脚本会覆盖对应 JSON/截图并保留临时根便于复查。提交结果前核对被测 exe、时间、样本和 SHA；`e2e-failure.png` 是历史调试输出，不能充当最终通过截图。CI 定义存在不代表远程 CI 已实际执行。
+- 证据脚本会覆盖对应 JSON/截图并保留临时根便于复查。提交结果前核对被测 exe、时间、样本和 SHA。失败时生成的调试截图保留在本地或 CI 产物里。CI 定义存在不代表远程 CI 已实际执行。
 - 根 `npm run format` 会覆盖 packages 树；为保留迁移差异，优先仅格式化实际改动文件，不要无故格式化所有上游副本。
 
 ## 测试环境变量
