@@ -624,6 +624,7 @@ header {
 .thinking pre {
   color: var(--muted);
   font: inherit;
+  font-family: var(--font-reading);
   line-height: 1.8;
 }
 .disclosure-chevron {

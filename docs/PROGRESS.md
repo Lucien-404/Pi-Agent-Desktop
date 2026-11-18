@@ -1,10 +1,16 @@
 # 执行进度
 
+## 思考内容字体（2026-11-18）
+
+- 思考正文使用现有衬线字体栈，优先加载 Noto Serif SC。lint、源码构建通过，实际 Electron 窗口确认思考正文加载 Noto Serif SC，深浅主题截图及字体结果位于本地 `test-results/thinking-serif`。
+- 打包版字体实测及 SDK、SQLite、PowerShell PTY 探针通过，包内 22 个构建文件与当前源码构建一致。
+- Windows x64 安装包为 `release/Pi Agent Desktop Setup 0.1.17.exe`，大小 132,574,713 bytes，未签名，校验值见 TEST_REPORT。
+
 ## 衬线字体与 Windows 打包（2026-11-17）
 
 - Agent 回复正文和标题、会话标题与欢迎标题采用 Noto Serif SC 衬线字体。回复正文增至 15px，操作控件和运行仪表盘使用界面无衬线字体，代码区使用等宽字体。
 - 源码构建及 lint 通过。使用临时会话截图复核深浅主题，预览和字体测量结果位于本地 `test-results/serif-preview`。
-- typecheck、20 项单测、打包版字体实测、7 组仪表盘专项、12 组桌面集成及 SDK、SQLite、PowerShell PTY 探针通过。包内 22 个构建文件与当前源码构建一致。新版安装包位于 `release/Pi Agent Desktop Setup 0.1.17.exe`。
+- typecheck、20 项单测、打包版字体实测、7 组仪表盘专项、12 组桌面集成及 SDK、SQLite、PowerShell PTY 探针通过。包内 22 个构建文件与当时的源码构建一致。该批安装包已归档为 `release/archive/Pi Agent Desktop Setup 0.1.17 (2026-11-17 serif).exe`。
 
 ## 仪表盘与界面字体（2026-11-17）
 

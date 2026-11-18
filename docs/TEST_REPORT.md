@@ -1,10 +1,16 @@
 # 首版验证报告
 
+## 2026-11-18 · 思考内容字体
+
+- 临时项目、Agent 目录和离线会话验证思考正文。Chromium 返回的实际字体为 Noto Serif SC，页面错误为 0，已检查深浅主题。源码构建及 lint 通过，证据位于本地 `test-results/thinking-serif`。
+- 直接运行打包程序验证深浅主题与思考字体，页面错误为 0，SDK、SQLite 和 PowerShell PTY 探针通过。包内 22 个构建文件与当前源码构建一致。
+- 安装包位于 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,574,713 bytes，未签名，SHA-256 为 `df643161ba3e888fe597419027c0f65ad53629efbe230a08ef43e976f3b492c2`。本机已有安装，本次验证范围为直接运行打包程序。
+
 ## 2026-11-17 · 衬线字体与 Windows 打包
 
 - 用临时项目和离线会话启动源码构建，检查深浅主题。Chromium 返回的实际字体为 Agent 正文和回复标题的 Noto Serif SC，仪表盘标题和对话列表的苹方，以及代码块的 Cascadia Mono 和中文回退字体 NSimSun。页面错误为 0。预览位于本地 `test-results/serif-preview`。
 - 直接运行打包程序复验深浅主题与字体，7 组仪表盘专项、12 组桌面集成和 SDK、SQLite、PowerShell PTY 探针通过。检测到本机已有安装，本次验证范围为直接运行打包程序。
-- Windows x64 安装包为 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,574,261 bytes，未签名，SHA-256 为 `1419d23bc7229aed2bb6c2eb453d57ab1cca59ba76bc534d57855f06b8ca8ac8`。
+- 该批 Windows x64 安装包已归档为 `release/archive/Pi Agent Desktop Setup 0.1.17 (2026-11-17 serif).exe`，132,574,261 bytes，未签名，SHA-256 为 `1419d23bc7229aed2bb6c2eb453d57ab1cca59ba76bc534d57855f06b8ca8ac8`。
 
 ## 2026-11-17 · 仪表盘与界面字体
 
