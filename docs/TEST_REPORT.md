@@ -1,5 +1,35 @@
 # 首版验证报告
 
+## 2026-11-19 · 独立 Pi 欢迎标记
+
+- 仅调整欢迎区 CSS，移除背景光晕、圆环和装饰点；图形从 27px 放大为 44px，小高度窗口为 36px，页眉标记仍为 25px。
+- 源码构建及源码/打包版临时离线 Electron 检查通过。880×600、1280×800、1440×900 的深浅主题均完整显示；检查实际图形尺寸、backgroundImage 为 none、两个伪元素 content 为 none，页眉标记尺寸不变。随机问候、陪伴文案、减少动画偏好、字体与终端检查均通过，页面错误为 0。证据位于本地 `test-results/welcome-pi`。
+- 打包 SDK、SQLite 和真实 PowerShell PTY 探针通过，22 个构建文件与源码匹配。本轮只调整 CSS，未重复无关全量测试。已有安装保留，本次采用直接运行打包程序验证。
+- 安装包为 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,577,428 bytes，NotSigned，SHA-256 为 `82b0a9a88e14de360a6ba9160a593274379903d26f91fec70853d5682fa3636c`。校验清单已更新，旧产物位于 `release/archive/0.1.17-before-welcome-pi-2026-11-19`；验证后的程序原样移至 `release/win-unpacked`。包内文档为打包时快照，本报告为最终结果。
+
+## 2026-11-19 · 欢迎区的陪伴元素
+
+- 欢迎与空对话保留自动随机问候，使用 Pi 标记、暖色光晕、细圆环和一句陪伴文案组成完整的居中空状态，不提供选择问候的控件。原字体与 350 字重保持不变。
+- lint、typecheck 和源码构建通过。使用临时 HOME、agentDir、userData 和项目的离线 Electron，验证所有随机候选、九个时间边界、状态更新不更换、新空对话重新选择、装饰隐藏于辅助技术、无交互选择入口，以及真实 PowerShell 启动和输出。
+- 源码与最终打包程序的 880×600、1280×800、1440×900 深浅主题截图已复核，组合完整位于消息区域内，无溢出。淡入只执行一次，减少动画偏好时 animation 为 none，实际字体为 Noto Serif SC、字重为 350，页面错误为 0。结果、脚本及截图位于本地 `test-results/welcome-scene`。
+- 最终打包程序的 SDK、SQLite 和真实 PowerShell PTY 探针通过，22 个构建文件与源码产物一致。本轮只修改欢迎区展示，未重复已通过的全部迁移和恢复测试；已有安装保留，采用直接运行打包程序验证。
+- 安装包为 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,576,774 bytes，NotSigned，SHA-256 为 `264ea2bfb2e88e1ea0828dc0efa24b716c0c3c438216bb416f1ffe85abf98ca5`，同步更新 `release/SHA256SUMS.txt`。验证后将 staging 程序原样移至 `release/win-unpacked`，旧产物归档到 `release/archive/0.1.17-before-welcome-scene-2026-11-19`。包内文档为打包时快照，本报告为最终结果。
+
+## 2026-11-19 · 随机问候与较细字重
+
+- 欢迎区增加六句通用问候，与当前时段问候随机选择；空对话有六句简短表达。只在挂载时选句，普通状态更新保持稳定，切换空对话重新选择。
+- 两处问候仍使用 Noto Serif SC，字号不变，字重从 550 降至 350。源码与打包窗口逐项验证所有候选、九个时间边界、主题切换/草稿编辑时不更换，以及新对话重新选择；Chromium 实际字体和计算字重均符合预期。深浅主题截图已复核，页面错误为 0。
+- lint、typecheck、20 项单测和构建通过。较细字重的最终打包通过 12 组桌面集成，以及 SDK、SQLite、真实 PowerShell PTY 探针。最终窗口、集成、运行探针和产物结果位于本地 `test-results/random-greetings-light`，初次随机逻辑验证位于 `test-results/random-greetings`。
+- 本机检测到已有 Pi Agent Desktop 0.1.17 安装，验证采用直接运行打包程序，未覆盖现有安装或执行卸载。
+- 最终安装包为 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,575,580 bytes，NotSigned，SHA-256 为 `53e6c65ddeadae752920871670aea6ddc3cc24f5eebfb880b7949d592b55537a`。校验清单为 `release/SHA256SUMS.txt`。验证后将 staging 程序原样移到 `release/win-unpacked`，22 个构建文件与源码构建匹配。旧版同名安装包与中间随机问候包保留在 `release/archive`，包内文档为打包时快照，本报告为最终结果。
+
+## 2026-11-19 · 温和的空状态
+
+- lint、typecheck、20 项单测、12 组桌面集成和源码构建通过。仅修改 Renderer 空状态和终端展示。集成结果位于本地 `test-results/warm-greetings/integration.json`。
+- 临时 HOME、agentDir、userData 和项目中启动真实 Electron，使用离线 Provider。分别检查本地 00、04、05、11、12、17、18、22、23 点的问候；欢迎区和空对话均只有一个标题，Chromium 实际字体均为 Noto Serif SC。深浅主题截图已复核。
+- 终端空状态只有一个新建按钮，实际点击启动 PowerShell 并收到测试命令输出，已有终端的工具栏正常显示，页面错误为 0。复现脚本、结果及截图位于本地 `test-results/warm-greetings`。
+- 本次未重新打包或安装，现有安装包仍是上一批产物。
+
 ## 2026-11-18 · 思考内容字体
 
 - 临时项目、Agent 目录和离线会话验证思考正文。Chromium 返回的实际字体为 Noto Serif SC，页面错误为 0，已检查深浅主题。源码构建及 lint 通过，证据位于本地 `test-results/thinking-serif`。

@@ -740,7 +740,8 @@ header {
   padding: 30px 20px;
   text-align: center;
 }
-.welcome {
+.welcome,
+.conversation-welcome {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -753,19 +754,77 @@ header {
   color: var(--text);
   margin-bottom: 0;
 }
-.welcome p {
-  line-height: 1.9;
-  font-size: 13px;
-}
-.welcome .welcome-mark {
-  width: 62px;
-  height: 62px;
-  margin-bottom: 18px;
-}
 .empty h2 {
   font-family: var(--font-reading);
   color: var(--text);
   margin-top: 40px;
+}
+.greeting {
+  font-weight: 350;
+}
+.greeting-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  animation: greeting-appear 320ms ease-out both;
+}
+.greeting-scene .greeting {
+  margin: 0;
+}
+.greeting-emblem {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 6px;
+}
+.greeting-emblem .pi-mark {
+  width: 44px;
+  height: 44px;
+  opacity: 0.85;
+}
+.greeting-note {
+  max-width: 38ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+  text-wrap: balance;
+}
+@keyframes greeting-appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .greeting-scene {
+    animation: none;
+  }
+}
+@media (max-height: 700px) {
+  .welcome,
+  .conversation-welcome {
+    padding: 12px 10px;
+  }
+  .greeting-scene {
+    gap: 8px;
+  }
+  .greeting-emblem {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 2px;
+  }
+  .greeting-emblem .pi-mark {
+    width: 36px;
+    height: 36px;
+  }
 }
 .empty button {
   margin: 10px auto;
@@ -1284,21 +1343,8 @@ header {
   height: 100%;
   width: calc(100% - 12px);
 }
-.terminal-status {
-  font-size: 9px;
-  padding: 3px 8px;
-  color: var(--muted);
-  border-top: 1px solid var(--line);
-}
 .terminal-stack > .empty {
   padding: 12px;
-}
-.terminal-stack > .empty p {
-  margin: 0;
-  font-size: 12px;
-}
-.terminal-stack > .empty small {
-  font-size: 10px;
 }
 footer {
   grid-column: 1/-1;

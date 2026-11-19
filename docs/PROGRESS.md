@@ -1,5 +1,30 @@
 # 执行进度
 
+## 独立 Pi 欢迎标记（2026-11-19）
+
+- 欢迎与空对话移除光晕、圆环和装饰点，仅保留 Pi 标记。图形由 27px 放大到 44px，小高度窗口使用 36px；保留原有组合间距、自动随机问候与陪伴文案。页眉的 Pi 标记不受影响。
+- 源码构建、源码及打包窗口的三种尺寸/深浅主题检查通过，实测背景与外围伪元素均已移除，图形和页眉尺寸符合预期。打包 SDK、SQLite 和 PowerShell PTY 探针通过，22 个构建文件匹配，页面错误为 0。证据位于本地 `test-results/welcome-pi`。
+- 安装包已更新到 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,577,428 bytes，未签名，校验值见 TEST_REPORT。旧同名产物归档到 `release/archive/0.1.17-before-welcome-pi-2026-11-19`；保留已有安装，未安装或卸载。
+
+## 欢迎区的陪伴元素（2026-11-19）
+
+- 保留启动与新空对话时自动随机选句，不提供问候语选择控件。问候上方加入小型 Pi 标记、暖色光晕与细圆环，下方增加一句简短陪伴文案。欢迎与空对话共享居中的组合，标题仍为原字体、350 字重。
+- 只在进入时淡入一次，减少动画偏好下取消；小高度窗口缩减装饰尺寸与间距。
+- lint、typecheck 和源码构建通过。源码与打包程序的临时离线 Electron 验证了所有候选、九个时间边界、编辑/主题切换时稳定、新对话重新选择、没有选择控件及终端运行。三种窗口尺寸的深浅主题均无溢出，减少动画时不播放淡入；字体仍为 Noto Serif SC、350 字重，页面错误为 0。打包 SDK、SQLite 和 PowerShell PTY 探针通过，22 个构建文件匹配。证据位于本地 `test-results/welcome-scene`。
+- Windows x64 安装包已更新到 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,576,774 bytes，未签名，SHA-256 见 TEST_REPORT。旧同名产物保存在 `release/archive/0.1.17-before-welcome-scene-2026-11-19`。本机已有安装，本轮未安装或卸载。
+
+## 随机问候（2026-11-19）
+
+- 欢迎区从当前时段问候及六句通用问候中随机选择；空对话有六句准备就绪的表达。每次挂载时选择，切换主题、输入和普通状态更新不会更换，打开另一空对话会重新选择。沿用原有标题字体与简洁空状态，问候标题字重由 550 调整为 350，减轻大块留白中的视觉重量。
+- 已通过 lint、typecheck、20 项单测，较细字重的最终构建通过源码及打包窗口检查、12 组打包桌面集成和 SDK/SQLite/PowerShell PTY 探针。两处实际字重均为 350，字体仍为 Noto Serif SC，页面错误为 0。
+- 最终 Windows x64 安装包为 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,575,580 bytes，未签名，SHA-256 见 TEST_REPORT；22 个构建文件与发布版一致。旧同名产物已归档。本机已有安装，本轮仅直接运行打包程序验证。证据位于本地 `test-results/random-greetings-light`。
+
+## 温和的空状态（2026-11-19）
+
+- 欢迎区按本地时间显示一句英文问候：05:00–11:59 为 `Morning.`，12:00–17:59 为 `Good afternoon.`，18:00–22:59 为 `Good evening.`，其余时段为 `Still up?`。移除欢迎图标、说明和额外创建按钮，保留侧栏新建项目入口。
+- 空对话只显示 `Ready when you are.`。两处标题沿用原有字体和字号。终端空状态只显示一个新建按钮，移除说明与固定底部提示，已有终端保留工具栏。
+- lint、typecheck、20 项单测、12 组桌面集成和源码构建通过。临时 HOME、Agent 和应用数据目录的真实 Electron 检查覆盖九个问候时间边界、深浅主题、实际 Noto Serif SC 字体，以及按钮启动 PowerShell 和真实输出；页面错误为 0。证据位于本地 `test-results/warm-greetings`。本次未重新打包。
+
 ## 思考内容字体（2026-11-18）
 
 - 思考正文使用现有衬线字体栈，优先加载 Noto Serif SC。lint、源码构建通过，实际 Electron 窗口确认思考正文加载 Noto Serif SC，深浅主题截图及字体结果位于本地 `test-results/thinking-serif`。

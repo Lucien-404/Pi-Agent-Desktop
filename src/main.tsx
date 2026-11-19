@@ -13,7 +13,6 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useShallow } from "zustand/react/shallow";
 import {
-  FolderOpen,
   Plus,
   Settings,
   GitBranch,
@@ -92,6 +91,53 @@ type WorkspaceLayout = {
 type PaneSizes = Partial<
   Record<"sidebar" | "workspace" | "projects" | "terminal", number>
 >;
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 5 || hour >= 23) return "Still up?";
+  if (hour < 12) return "Morning.";
+  if (hour < 18) return "Good afternoon.";
+  return "Good evening.";
+}
+function Greeting({ ready = false }: { ready?: boolean }) {
+  const [text] = useState(() => {
+    const choices = ready
+      ? [
+          "Ready when you are.",
+          "Let's build something.",
+          "What are we building?",
+          "Let's make it happen.",
+          "Where shall we start?",
+          "Let's get to work.",
+        ]
+      : [
+          greeting(),
+          "Hello there.",
+          "Good to see you.",
+          "Welcome back.",
+          "What's on your mind?",
+          "Ready when you are.",
+          "Take your time.",
+        ];
+    return choices[Math.floor(Math.random() * choices.length)];
+  });
+  return (
+    <div className="greeting-scene" lang="en">
+      <div className="greeting-emblem" aria-hidden="true">
+        <span className="pi-mark" />
+      </div>
+      {ready ? (
+        <h2 className="greeting">{text}</h2>
+      ) : (
+        <h1 className="greeting">{text}</h1>
+      )}
+      <p className="greeting-note">
+        {ready
+          ? "One thought is enough to get started."
+          : "A little space for your next idea."}
+      </p>
+    </div>
+  );
+}
 function Dialog({ modal, onClose }: { modal: Modal; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -2179,20 +2225,7 @@ function App() {
           >
             {!conversation ? (
               <div className="welcome">
-                <span className="welcome-mark pi-mark" aria-hidden="true" />
-                <h1>把工作留在上下文里</h1>
-                <p>
-                  选择一个本地目录，开始真实的 Pi 对话。
-                  <br />
-                  文件、终端和每条历史分支都在同一个工作区。
-                </p>
-                <button
-                  className="primary"
-                  onClick={() => void chooseProject().catch(report)}
-                >
-                  <FolderOpen size={16} />
-                  创建第一个项目
-                </button>
+                <Greeting />
               </div>
             ) : !snapshot ? (
               <div className="empty">
@@ -2201,13 +2234,8 @@ function App() {
                   : "正在连接 Pi…"}
               </div>
             ) : !chatRows.length ? (
-              <div className="empty">
-                <h2>开始一个新任务</h2>
-                <p>
-                  选择 Agent、模型并输入问题。
-                  <br />
-                  树节点记录真实会话，Git 文件同步默认关闭。
-                </p>
+              <div className="empty conversation-welcome">
+                <Greeting key={conversation.id} ready />
               </div>
             ) : (
               chatRows.map(({ key, message, toolResults }) => (
@@ -2732,28 +2760,30 @@ function App() {
               <TerminalSquare size={14} />
               终端
             </span>
-            <div>
-              <button
-                title="发送选中终端输出到草稿"
-                disabled={!selection}
-                onClick={() =>
-                  updateDraft(
-                    draft +
-                      "\n\n[用户选中的终端输出]\n" +
-                      selection.slice(0, 20000),
-                  )
-                }
-              >
-                <Send size={14} />
-              </button>
-              <button
-                title="新建 PowerShell 终端"
-                disabled={!project}
-                onClick={() => void newTerminal().catch(report)}
-              >
-                <Plus size={16} />
-              </button>
-            </div>
+            {terminalTabs.some((t) => t.projectId === project?.id) && (
+              <div>
+                <button
+                  title="发送选中终端输出到草稿"
+                  disabled={!selection}
+                  onClick={() =>
+                    updateDraft(
+                      draft +
+                        "\n\n[用户选中的终端输出]\n" +
+                        selection.slice(0, 20000),
+                    )
+                  }
+                >
+                  <Send size={14} />
+                </button>
+                <button
+                  title="新建 PowerShell 终端"
+                  disabled={!project}
+                  onClick={() => void newTerminal().catch(report)}
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
+            )}
           </div>
           <div className="terminal-tabs">
             {terminalTabs
@@ -2797,9 +2827,8 @@ function App() {
             ))}
             {!terminalTabs.some((t) => t.projectId === project?.id) && (
               <div className="empty">
-                <p>真实 PowerShell 终端</p>
-                <small>输出不会自动进入模型上下文</small>
                 <button
+                  title="新建 PowerShell 终端"
                   disabled={!project}
                   onClick={() => void newTerminal().catch(report)}
                 >
@@ -2807,9 +2836,6 @@ function App() {
                 </button>
               </div>
             )}
-          </div>
-          <div className="terminal-status">
-            命令状态未知 · 恢复文件前请关闭终端
           </div>
         </section>
       </aside>
