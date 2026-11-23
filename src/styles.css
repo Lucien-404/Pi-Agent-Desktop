@@ -3,7 +3,9 @@
     "PingFang SC", "PingFang", "Noto Sans SC", DengXian, "Microsoft YaHei UI",
     system-ui, sans-serif;
   --font-reading: "Noto Serif SC", "Songti SC", Georgia, SimSun, serif;
-  --font-mono: "Cascadia Mono", Consolas, "SF Mono", monospace;
+  --font-mono:
+    "Cascadia Mono", Consolas, "SF Mono", "Noto Sans SC", "Microsoft YaHei UI",
+    monospace;
   font-family: var(--font-ui);
   color: #e7e3dc;
   background: #191918;

@@ -1,5 +1,13 @@
 # 首版验证报告
 
+## 2026-11-23 · 代码区中文字体
+
+- 共用 `--font-mono` 在西文等宽字体之后显式列出 Noto Sans SC 与微软雅黑 UI，保留英文等宽，改善中文回退；未下载或打包额外字体，具体字体按系统安装情况选择。
+- 临时 HOME、agentDir、userData、项目与原生离线会话中对比实际 Electron 字体。修改前代码块、行内代码、Monaco 文件预览和 Diff 的中文均使用 NSimSun；修改后这四处中文均为 Noto Sans SC，英文仍为 Cascadia Mono，无宋体回退。英文 `i`、`W`、`0`、空格的宽度分别与修改前一致。
+- 源码与最终打包程序的深浅主题与 Diff 截图已复核，页面错误为 0。Monaco 高亮会替换 token DOM，证据脚本仅在测量字体时重取当前绘制节点。复现脚本、前后结果和截图位于本地 `test-results/cjk-monospace`。
+- 源码构建及最终打包 SDK、SQLite、真实 PowerShell PTY 探针通过，22 个构建文件与源码产物一致。本轮仅修改字体 CSS，不重复无关全量测试。本机已有安装，采用直接运行打包程序验证，未安装或卸载。
+- 安装包为 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,578,165 bytes，NotSigned，SHA-256 为 `6f92807dd4c956b89dabc13bf33a1bc02b1b5a73f15d1aebf1d301afb2445963`。`release/SHA256SUMS.txt` 已更新，旧产物归档至 `release/archive/0.1.17-before-cjk-monospace-2026-11-23`。最终程序在独立 resumed staging 验证后原样移到 `release/win-unpacked`，包内文档为打包时快照，本报告为最终结果。欢迎与空对话的文案未修改。
+
 ## 2026-11-19 · 独立 Pi 欢迎标记
 
 - 仅调整欢迎区 CSS，移除背景光晕、圆环和装饰点；图形从 27px 放大为 44px，小高度窗口为 36px，页眉标记仍为 25px。

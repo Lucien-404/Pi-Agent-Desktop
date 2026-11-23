@@ -1,5 +1,12 @@
 # 执行进度
 
+## 代码区中文字体（2026-11-23）
+
+- 共用等宽字体栈显式加入 Noto Sans SC 与微软雅黑 UI 作为中文回退。英文仍优先使用 Cascadia Mono、Consolas 等等宽字体；代码块、行内代码、Monaco 预览/Diff 及使用同一字体栈的终端随之生效。保留正文和思考的衬线字体。按系统已安装字体选择，不新增字体下载。
+- 修改前的离线 Electron 实测确认代码块、行内代码、文件预览和 Diff 均为英文 Cascadia Mono、中文 NSimSun，证据位于本地 `test-results/cjk-monospace`。
+- 源码构建及源码/打包程序四处实际字体验证通过，中文均为 Noto Sans SC，英文继续为 Cascadia Mono，英文字符和空格宽度与修改前一致。已复核深浅主题和 Diff，页面错误为 0。最终打包程序的 SDK、SQLite 和 PowerShell PTY 探针通过，22 个构建文件匹配。
+- Windows x64 安装包已更新为 `release/Pi Agent Desktop Setup 0.1.17.exe`，132,578,165 bytes，未签名，校验值见 TEST_REPORT。旧同名产物已归档；已有安装保留，未执行安装或卸载。欢迎与空对话的陪伴文案保持原样。
+
 ## 独立 Pi 欢迎标记（2026-11-19）
 
 - 欢迎与空对话移除光晕、圆环和装饰点，仅保留 Pi 标记。图形由 27px 放大到 44px，小高度窗口使用 36px；保留原有组合间距、自动随机问候与陪伴文案。页眉的 Pi 标记不受影响。
