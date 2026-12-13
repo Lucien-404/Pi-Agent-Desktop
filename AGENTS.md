@@ -23,7 +23,7 @@ Migrated code and tests retain their upstream licenses and attribution. Update p
 ```text
 pi-agent-desktop/
 ├── AGENTS.md                         # 开发与交接约束、目录地图、验证入口（本文件）
-├── README.md                         # 面向使用者的安装、操作、开发与验证说明
+├── README.md                         # GitHub 首页、核心功能、主题截图与快速开始
 ├── log.md                            # 按日期记录实现、迁移、验证与已知限制
 ├── LICENSE                           # 本项目许可
 ├── THIRD_PARTY_NOTICES.md             # 迁移插件与第三方组件的来源、归属说明
@@ -176,6 +176,8 @@ pi-agent-desktop/
 │       ├── git.test.ts               # 真实临时 Git：文件/二进制/ignored/hooks/拒绝范围与锁
 │       └── tree.test.js              # 回合树边界、工具配对/空分支、扁平数据与 1,000 轮映射
 └── docs/
+    ├── USAGE.md                      # 详细操作、Agent 配置示例与开发验证命令
+    ├── readme/                       # GitHub 展示用真实界面的 6 组深浅主题截图
     ├── ARCHITECTURE.md               # 进程、模块、数据归属与协调边界
     ├── COMPATIBILITY.md              # 固定组合、Pi API 差异、打包 ADR 和隔离能力实测
     ├── PROGRESS.md                   # 阶段实际进度、已执行证据与未完成项

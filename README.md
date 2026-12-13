@@ -1,110 +1,145 @@
-# Pi Agent Desktop 0.1.17
+<p align="center">
+  <img src="public/pi-app.png" width="80" alt="Pi Agent Desktop 图标">
+</p>
 
-Windows x64 桌面工作区，使用真实 Pi 1.2.0 SDK。Electron Renderer 没有 Node 权限；模型请求、工具、原生会话树和扩展生命周期在独立 Pi Host 执行。
+<h1 align="center">Pi Agent Desktop</h1>
 
-## 安装与启动
+<p align="center">
+  为 <a href="https://pi.dev/">Pi</a> 打造的 Windows 桌面工作区<br>
+  在同一个窗口里和 Agent 对话、查看代码、运行测试。将 Pi 原生对话树与 Git 结合，回退对话时同步回退工作区文件。
+</p>
 
-运行 release 中的 `Pi Agent Desktop Setup 0.1.17.exe`（未签名）。安装使用应用自带的 Pi。卸载后保留用户项目、Pi 认证和会话。最新验收范围及旧版安装登记见 [验证报告](docs/TEST_REPORT.md)。
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#对话树与-git-联动">对话树与 Git</a> ·
+  <a href="#自定义-agent">自定义 Agent</a> ·
+  <a href="docs/USAGE.md">使用指南</a> ·
+  <a href="log.md">更新日志</a>
+</p>
 
-历史 0.1.2 的卸载验证因全用户登记与管理员确认未完成，详见 TEST_REPORT。也可直接运行 `release/win-unpacked/Pi Agent Desktop.exe`。升级已有全用户安装时，Windows 可能要求管理员确认。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/workspace-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/workspace-light.png">
+  <img src="docs/readme/workspace-light.png" width="100%" alt="工作区，左侧是对话列表和文件树，中间讨论搜索逻辑，右侧显示 TypeScript 源码与 PowerShell 测试结果">
+</picture>
 
-首次启动选择工作目录，新建对话。默认读取 `~/.pi/agent` 的模型与认证；使用 Pi 原有登录/模型配置流程后重新打开桌面。可在设置中查看实际 agentDir 和运行时检测。没有可用凭据时仍能浏览项目、编辑文件和使用终端，但模型请求会报告认证错误。
+<p align="center"><sub>Windows x64 · v0.1.17 · 内置 Pi SDK 1.2.0 · MIT</sub></p>
 
-0.1.2 移除独立恢复中心。打开旧对话时会自动处理可验证的中断状态；旧版从未发送消息的未落盘空对话，会先备份索引和日志，再按对话 ID 迁移，包括“索引与日志指向不同旧文件”的情况。已持久化、导入、派生或有发送记录的历史文件缺失时，不会自动替换为空会话；请找回 JSONL 或备份，也可新建对话继续工作。
+## 从对话到测试
 
-`默认 Pi` 使用内置编码工具与已发现的技能，不自动执行全部 CLI 插件。自定义 Agent 的扩展与 MCP 必须显式选择，并信任相应项目。系统提示词、活动工具和会话位置可在底部生效配置中查看。
+比如，给笔记应用加一个搜索框。你可以一边和 Pi 讨论「只输入空格时应该返回什么」，一边打开 `search.ts` 核对实现，再在下方的终端运行测试。如果有用例失败，选中报错，点击终端栏的发送按钮，就能把它放进下一条消息的草稿。
 
-## 工作方式
+- **对话**　按项目管理和搜索会话，展开查看工具调用及结果。Agent 工作时，可以追加指导或中断生成。
+- **文件管理与预览**　在文件树里新建、重命名或定位文件，用 Monaco 多标签预览、编辑和比较代码。编辑后自动保存，遇到外部修改时保留草稿供你比较。
+- **集成终端**　为同一项目打开多个 PowerShell 终端。隐藏面板后，已经启动的进程继续运行。
 
-0.1.16 支持从已配置的本机 OpenAI 兼容模型接口读取 Strata 的实际上下文窗口。打开对话、切换模型、空闲和发送前会检查当前模型，切换本机预设后仪表盘随之更新。首次查询不到窗口时使用 Pi 模型配置，后续查询失败时保留最近有效值。Pi 的显式 `modelOverrides` 优先，模型配置文件和输出上限继续由 Pi 配置管理。
+桌面端与 Pi CLI 共用原生会话。停止桌面端写入后，在同一项目目录运行 `pi --resume` 就能接着聊。回到桌面时，先结束 CLI 写入，再刷新会话。
 
-0.1.14：终端中有选区时，右键复制，复制成功后清除高亮；无选区时，右键粘贴剪贴板文本。此右键粘贴只作用于终端，使用 xterm 原生粘贴与现有输入权限检查；切换项目/终端或关闭终端后，不把迟到的剪贴板结果粘贴到其他位置。单次粘贴最多 65524 个字符，过长会提示分段粘贴。
+## 对话树与 Git 联动
 
+**将 Pi 原生的对话树与 Git 文件检查点结合，回退对话的同时，将工作区文件同步恢复到对应版本。** 开启 Git 文件同步后，每轮对话前后的文件状态都会被记录。选择有检查点的回合，核对预览并确认恢复，就能让对话上下文和代码一起回到当时，继续尝试另一条思路。
 
-- 在左栏新建项目时填写名称并选择工作目录。点击项目名展开或收起对话，点击具体对话进入它所属的项目。项目旁可新建对话和删除项目。支持搜索、归档/恢复和按层加载的文件树。
-- 中间：流式 Markdown、思考/工具详情、Agent/模型/思考强度及原生会话树。发送键在工作时变为暂停图标，点击中断当前生成，保留输出与草稿；结束后恢复发送。运行中输入普通文本并按 Enter 可发送指导，按 Pi 原生时机送达；等待中的指导在输入框上方显示。工具摘要直接展示命令、文件路径或其他参数对象。
-- 右侧：Monaco 文件标签与 Diff，下方是真实 PowerShell PTY，随深浅主题切换。Git 同步关闭时，Agent 工作中也可新建终端和执行命令；版本恢复及 Git 同步任务期间仍保护终端输入。隐藏面板不结束 shell。
-- 完整工作区的两条竖向分隔线可调整左栏、聊天和文件预览宽度，两条横向分隔线可调整项目、文件列表、文件预览和终端高度。分隔线也支持方向键，尺寸按项目保存。
-- 点击树节点仅预览；“回到此轮之后”“编辑问题重试”才改变上下文。旧分支保留；派生使用 Pi Runtime fork。
-- 桌面与原生 Pi 共用 agentDir 下的 sessions 目录。打开项目时发现原生会话，也可点击项目栏或设置中的“同步 Pi 会话”。桌面新对话可在对应目录通过 `pi --resume` 继续；终端更新后在桌面重新打开或刷新对话即可读取。已有桌面历史会在空闲且没有未完成日志时发布到原生目录，旧 JSONL 保留为备份；同名内容冲突时拒绝覆盖。同一会话请停止另一端写入后再切换，外部改写会在发送前拒绝，原生 CLI 不服从桌面租约。
-- 对话栏仍可导入任意原生 Pi JSONL，先复制再打开，原文件不修改。项目路径失效时在设置中重新定位，再为具体会话明确绑定新 cwd；不会批量改写旧 header。
-- 不同真实工作目录的对话可以同时运行，同目录仍互斥。左侧对话右侧显示工作动画，后台成功结束后显示“工作已完成，等待验收”标记，打开后清除；取消与失败不会标为成功。
-- 顶部原生 File/Edit/View/Window 菜单栏已移除。设置采用左侧“一般设置 / Agent 管理”栏目，右侧显示具体内容。一般设置包含主题、隐藏/忽略文件、思考与工具输出的默认折叠选项，跨重启保存；保留会话同步、项目信任与项目管理。Agent 管理可编辑、保存校验并在空闲对话中激活，切换设置栏目保留编辑草稿，保存后同步更新聊天区的 Agent 列表。
-- Agent 的思考、工具调用及结果直接融入消息流，不使用卡片边框或底色，仍可逐条展开和收起。输入区上方的仪表盘默认收起，仅显示上下文进度条和百分比。点击同一条进度条展开或收起，也支持 Enter/空格。详情在进度条上方显示整机 CPU、GPU、物理内存、本轮平均输出 token/s 和完整上下文数字。收起时暂停界面资源轮询，展开后立即采样。CPU/内存约每 2 秒刷新；GPU 使用 Windows 最繁忙引擎计数器约每 5 秒采样，不可用时显示“—”。输出速度从首个分片计时，排除工具等待，包含思考与工具参数；流式阶段按字符估算并标记“≈”，完成后使用 Provider 输出 tokens 校正。暂停/失败缺少真实用量时保留估算；极短输出不足 0.1 秒不计算速度。
-- 仪表盘展开时，进度条、完整 token 数 / 模型窗口和百分比在面板内同一行显示。用量来自 Pi 的公开估算接口，窗口取当前实际模型（包括路由模型）。压缩后暂不可计算时显示“待计算”，窗口缺失时显示“未知”。未知百分比显示“—”。最终 Provider 请求可能再次经过 Agent 过滤。
-- 界面优先使用系统中的苹方，依次回退到 Noto Sans SC、等线和微软雅黑 UI。文件编辑器、差异视图、代码块和终端使用等宽字体。
-- Ctrl+N 新对话，Ctrl+P 打开文件，Ctrl+S 保存，Ctrl+B 左栏，Ctrl+Shift+P 命令面板，Ctrl+反引号终端。输入法组合输入期间 Enter 不发送。
-- 编辑文件后停顿约半秒会自动保存，Ctrl+S 可立即保存。同目录 Agent 正忙时会保留草稿并重试。检测到外部修改或打开重启恢复的草稿时，先比较再选择。文件已消失时仍可在编辑标签查看、复制或明确放弃草稿。
-- 项目选择旁和项目设置中可删除项目，对话行及聊天工具栏也支持删除对话。移除项目时若仍有文件草稿，确认框可展开复制，或选择“保留草稿并删除项目”。重新添加同一目录可找回保留的文件草稿。项目文件、原生 JSONL、Git 分支与恢复日志继续保留。活动任务、未完成恢复和项目终端仍会阻止相应操作。重新添加项目时需重新信任，Git 同步默认关闭。
+例如，标题搜索做好了，接下来试试拼音首字母，还是让标签也能命中？沿用 Pi 原生对话树，从同一轮对话分出两条路径，保留各分支的问答记录。点开任一节点可以预览当时的问题、回答和工具记录，**预览不会改变当前上下文或磁盘文件**。
 
-模型下拉列表内选择“将当前模型设为默认”，带 ★ 的条目为默认项，也可清除。每次启动后首次打开对话，以及激活模型留空的 Agent 时，使用桌面默认模型。Agent 显式指定的模型优先。默认模型不可用时会提示，切换 Agent 时回退到会话原有的模型基线。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/tree-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/tree.png">
+  <img src="docs/readme/tree.png" width="100%" alt="Pi 原生对话树的可视化，标题搜索分出拼音和标签两条路径。当前位于空格测试这一轮，预览的是上一轮标签搜索">
+</picture>
 
-Agent 下拉同样提供“将当前 Agent 设为默认”和清除入口，★ 表示默认项，也可将“默认 Pi”设为默认。每次启动后首次正常打开对话应用默认 Agent，本次启动内的手动切换与事务恢复保留各自选择。默认 Agent 缺失或非法时明确阻断，请修复配置或清除默认后重试。
+| 想做什么 | 在对话树中操作 |
+| --- | --- |
+| 从旧思路继续 | 选择「回到此轮之后」，或用「编辑问题重试」换个问法 |
+| 把一个方案单独展开 | 选择「派生为新对话」，保留原对话 |
+| 看两轮之间改了哪些代码 | 在有检查点的节点选择「设为 Diff 起点」，再到另一个节点打开「文件 Diff」 |
+| 连同文件一起回到某一轮 | 在有检查点的节点点击「回到此轮之后」，核对预览，再确认「备份当前文件并恢复」 |
 
-Agent 管理的配置列表和右侧设置分别滚动。底部“系统提示词”只编辑正文，保存时保留 frontmatter 与未知字段；“查看配置源文件”在独立只读窗口显示磁盘上已保存的完整配置。新配置需先保存才能查看源文件。
+**Git 文件同步默认关闭。** 关闭时，回到旧回合只切换对话上下文。要记录文件版本，请在开始任务前点击底栏的「Git 同步关闭」，确认范围并启用。应用会切换到专属本地分支，在每轮前后保存检查点，不推进原开发分支，也不推送远端。
 
-文件树支持右键操作：文件可重命名、在资源管理器中定位、复制绝对或项目相对路径；文件夹可重命名、在其中新建文件/文件夹和复制路径；文件标题空白及目录空白可在项目根新建或打开资源管理器。新建和重命名不会覆盖重名目标，重命名前须保存草稿并关闭项目终端；运行任务与未完成恢复仍阻止写入。重命名同步更新打开的编辑标签及其子文件路径。
+<details>
+<summary>查看节点 Diff 和恢复预览</summary>
 
-所有原生滚动区域、Monaco 编辑/Diff 与终端使用统一的 6px 细滑块、圆角和透明轨道，深浅主题下保持低对比度，悬停或聚焦时加深。
+下图比较了检查点和磁盘上的 `src/search.ts`。右侧把标题和标签共用的匹配逻辑提取成了 `matches` 函数。
 
-0.1.5 修复 pi-subagents 在 RPC 初始化时注册终端监听导致的 TUI 异常。终端专用 widget/页眉/页脚仅警告，交互式 custom 组件仍明确拒绝。MCP 连接/启动失败仅停用对应服务工具并警告，其他能力及 Agent 切换继续；启动服务后重新激活 Agent 重连。配置非法和权限错误仍阻断。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/diff-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/diff.png">
+  <img src="docs/readme/diff.png" width="100%" alt="节点文件差异，左侧是检查点版本，右侧是磁盘上的重构版本">
+</picture>
 
-## Agent
+恢复前可以核对涉及的文件和改动行数。确认后，应用会先备份当前文件，再切换文件版本和对话上下文。
 
-0.1.12 会在能力列表中保留配置仍引用但已卸载/未发现的项，标为“未发现，可取消”。取消后点击“保存并校验”会实际写入列表底部所示的源文件；保存不会改变当前对话权限。点击“激活此 Agent”，或在聊天 Agent 菜单选择“重新加载当前 Agent 配置”，才应用新定义。旧对话重启时保留原权限快照；快照与源文件不一致会提示来源和重新加载步骤，无需清理会话或 MCP 缓存。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/restore-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/restore.png">
+  <img src="docs/readme/restore.png" width="100%" alt="恢复预览显示一个文件有改动，可以取消或备份当前文件并恢复">
+</picture>
 
-从 ida-pro-mcp 切换到 [官方 Hex-Rays ida-mcp](https://github.com/HexRaysSA/ida-mcp) 时，Pi 安装的是自行管理连接的扩展。保留 `extensions` 中的 `ida-mcp`，在 `mcp` 中取消已卸载的 `ida-pro-mcp`；若没有其他直接 MCP 服务，保存为 `mcp: []` 即可。无需添加 `mcp: ["*"]` 或恢复旧 adapter。官方扩展的 `ida-mcp:status-bar` 现在转换为桌面文本，显示启动、就绪和失败信息，并响应其刷新/清除请求；其余任意终端组件仍不直接运行。
+已有 Git 仓库请打开仓库根目录。无仓库时，确认启用会初始化本地仓库。暂存区有改动、子模块、嵌套仓库或 LFS 等情况受限。关闭同步后仍停留在应用分支。详见 [Git 文件同步说明](docs/USAGE.md#git-文件同步)。
 
-0.1.4 在原输入区底部和底栏显示待命、思考、生成回复、准备工具及实际工具调用状态；沿用当前主题，支持减少动画设置。状态来自真实 SDK 事件，工具调用并行时分别跟踪，取消/完成后清除。桌面使用 RPC UI 模式，让 pi-subagents 使用结构化状态回退；子任务状态转换为简短可读文字，刷新后仍能显示。任意交互式 TUI 组件仍不直接运行。
+</details>
 
-0.1.3 修正技能初始化顺序，显式选择的技能在激活时可见；目录发现与 SDK 使用相同规则。文本 `setWidget` 显示在输入区上方，自定义 TUI 组件仍明确拒绝。切换先只读预检目标配置，再重建 Host；不会为加速缓存权限定义或跳过授权。需要执行项目能力时，可在确认说明后选择“信任项目并切换”，取消会保留当前 Agent。
+## 自定义 Agent
 
-设置 → Agent 管理中可新建 Markdown + YAML Profile，选择 tools/skills/extensions/mcp，修改提示词及其他 frontmatter。新配置四类能力均显式为 []，未选不授权。能力字段省略表示不限制，在表单中全部勾选；显式 [] 表示全部禁用。取消其中一项会保存剩余项的明确清单，项目信任仍单独校验。
+**让每个 Agent 只带上当前任务需要的能力与上下文。** 延续 Pi 极简的设计哲学，可以为每个 Agent 分别选择 Pi 内置工具、第三方插件、Skills 和 MCP 服务，减少无关能力描述对上下文的占用。
 
-保存与激活分开。切换会重建 Host，并保留首次激活前的模型/思考/工具基线。默认 shared 延续任务；private 按配置分区，A→B→未变 A 恢复 A。原始 transcript 不删除；模型视图过滤权限和历史。
-保存新的合法定义不会悄悄扩大已打开会话的权限；恢复沿用已激活快照，显式再次激活才应用新定义。源配置缺失/非法时明确拒绝并等待处理。
+| 按 Agent 选择 | 随配置进入模型上下文的内容 |
+| --- | --- |
+| Pi 内置工具 | 所选工具的定义与使用说明 |
+| 第三方插件（Extensions） | 所选插件提供的工具定义与提示词 |
+| Skills | 所选技能的目录说明与按需加载的技能内容 |
+| MCP 服务 | 所选服务提供的工具定义与说明 |
 
-扩展必须来自可发现的本地路径/manifest；MCP 仅连接选中的服务，并注册直接工具。通用 codemode/tool_search/deferred 网关不会注册。MCP 的交互 OAuth 和 `!command` 凭据解析暂不支持；使用环境变量或现有 headers。自定义 TUI 组件不支持，select/confirm/input/notify 可桥接。允许的扩展与 shell 具有其运行权限，Host 不是操作系统沙箱。
+未选中的插件不会加载，未选中的 MCP 服务不会连接。工具定义、插件提示词和技能说明也按当前 Agent 的配置筛选，让无关能力在进入模型上下文前就被排除。执行时仍会校验权限。
 
-## Git 文件同步
+例如，`developer` 可以使用编辑工具和测试相关技能，`reviewer` 只接收读取、搜索与审查相关的能力，逆向分析 Agent 则可以选择对应插件和 MCP 服务。每个 Agent 都有自己的能力组合。
 
-默认关闭。启用前界面确认范围：应用专属 `pi-desktop/...` 分支和 `refs/pi-desktop/checkpoints/...`，独立 index + commit-tree；不运行提交 hooks，不推进已有开发分支，不推送远端。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/agents.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/agents-light.png">
+  <img src="docs/readme/agents-light.png" width="100%" alt="Agent 管理面板中选中了 reviewer，右侧展示全局作用域、私有历史和四项读取与搜索工具">
+</picture>
 
-仅支持项目等于仓库根。暂存改动、子模块、嵌套仓库、进行中的合并、特殊 index 标志及具有 filter 属性的文件（含 LFS）会拒绝。无仓库时仅在明确启用后初始化。ignored 文件不进入快照，也不强制覆盖。切换真实文件前必须处理未保存编辑并关闭状态未知的终端。所有 Git 操作禁用用户 hooks/fsmonitor；Diff 不运行外部 helper。
+还可以设置模型、思考强度和系统提示词，将配置保存在当前项目或全局复用。历史可选「共享任务」接续同一段对话，也可选「私有分区」使用独立的历史上下文。
 
-初始、轮前、轮后和中断检查点来自实际 Git 对象。中断操作会在下次打开对话或写入前验证并自动补偿；存在脏编辑、暂存改动或外部冲突时保留阻断，并在当前对话提示处理后重试。参见 [内部一致性说明](docs/RECOVERY.md)。
+「保存并校验」写入配置，点击「激活此 Agent」才应用到当前对话。新建配置的四类能力列表均为空。直接编辑 YAML 时，显式 `[]` 表示禁用该类能力，省略字段表示不限制。
 
-## 开发与验证
+配置以 Markdown 和 YAML 保存。可以直接参考 [只读审查 Agent 示例](docs/USAGE.md#只读审查示例)。使用第三方扩展或 Shell 工具前请确认来源可信，独立运行的 Pi Host 不提供操作系统级沙箱。
 
-要求 Node ≥22.19、npm、Git，Windows x64。应用自带 Electron Node 24.19.0。
+## 快速开始
 
-```text
+需要 **Windows x64**，并确保系统能够运行 Git 和 PowerShell。应用自带 Pi SDK。
+
+### 安装或从源码运行
+
+已有安装包时，运行 `Pi Agent Desktop Setup 0.1.17.exe`。当前版本未签名，Windows 可能提示未知发布者。
+
+从源码运行需要 Node.js ≥ 22.19 和 npm。在仓库根目录执行以下命令。
+
+```powershell
 npm ci
 npm run dev
-npm run lint
-npm run typecheck
-npm test
-npm run test:m0
-npm run test:integration
-npm run test:profile-recovery
-npm run test:optimization
-npm run test:agent-status
-npm run test:session-interop
-npm run test:interface
-npm run test:dashboard
-npm run test:e2e
-npm run build
-npm run package:win
-node scripts/package-smoke.mjs
-node scripts/adapter.mjs
-node scripts/recovery.mjs
-node scripts/lifecycle.mjs
-node scripts/performance.mjs
-node scripts/installer-smoke.mjs
 ```
 
-安装会单独重建 SQLite；node-pty 使用已验证的官方 Windows N-API prebuild，不需要修改全局安装或安装缺失的 Spectre 编译库。若重新安装原生模块，可执行 `npm run native:rebuild`。
+### 开始第一段对话
 
-所有自动测试使用临时目录、临时 agentDir、离线脚本 Provider、真实 Pi loop、临时 Git 和真实 PTY，不读取真实凭据。测试 Provider 只由 `PI_DESKTOP_OFFLINE=1` 开启，正式启动没有固定回答或第二套 Agent 循环。
+1. 桌面端默认读取 `~/.pi/agent` 中的模型和认证配置。首次使用 Pi 时，先按 [Pi 的使用说明](https://pi.dev/) 配置模型和凭据，再重新打开桌面应用。
+2. 点击「新建项目」，填写名称并选择工作目录。需要 Git 联动时，选择仓库根目录。
+3. 点击项目旁的 **＋** 新建对话，选择 Agent 和模型，发送第一条消息。也可以通过「同步 Pi 会话」找回这个目录下已有的对话。
 
-详细证据与限制见 [TEST_REPORT](docs/TEST_REPORT.md)、[COMPATIBILITY](docs/COMPATIBILITY.md)、[PROGRESS](docs/PROGRESS.md) 和 [ARCHITECTURE](docs/ARCHITECTURE.md)。
+没有模型凭据时，仍可管理文件、编辑代码和使用终端。文中截图均来自真实 Electron 窗口，使用临时项目和预先编写的离线示例对话。
+
+## 开发与文档
+
+```powershell
+npm run typecheck
+npm test
+npm run build
+npm run test:integration
+```
+
+桌面集成测试使用已构建的 `out/`。运行 `npm run package:win` 可在 `release/` 下生成 Windows 安装包。
+
+[使用指南](docs/USAGE.md) · [架构设计](docs/ARCHITECTURE.md) · [兼容性](docs/COMPATIBILITY.md) · [恢复机制](docs/RECOVERY.md) · [验证报告](docs/TEST_REPORT.md) · [开发进度](docs/PROGRESS.md)
+
+Pi Agent Desktop 是基于 Pi SDK 独立开发的非官方桌面应用，采用 [MIT 许可证](LICENSE)。Pi 标志、迁移插件和其他依赖的归属见 [第三方声明](THIRD_PARTY_NOTICES.md)。
