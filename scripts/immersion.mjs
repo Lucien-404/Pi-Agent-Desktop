@@ -1,11 +1,12 @@
 import { _electron as electron } from "playwright";
-import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 
-const root = await mkdtemp(join(tmpdir(), "Pi 沉浸式界面 "));
+// Match Main's realpath-normalized project cwd before Pi encodes its directory.
+const root = await realpath(await mkdtemp(join(tmpdir(), "Pi 沉浸式界面 ")));
 const cwd = join(root, "项目"),
   agentDir = join(root, "agent"),
   home = join(root, "home");

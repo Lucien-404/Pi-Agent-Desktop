@@ -1,0 +1,111 @@
+{
+  "date": "2026-12-14T01:35:44.950Z",
+  "sandbox": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-ci-paths-WsEekQ",
+  "baseline": {
+    "aliasExitCode": 1,
+    "expected": 1,
+    "actual": 0
+  },
+  "results": [
+    {
+      "name": "after-alias",
+      "requestedRoot": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-ci-paths-WsEekQ\\alias\\Pi 互通与并发 DTrsmG",
+      "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-ci-paths-WsEekQ\\physical\\Pi 互通与并发 DTrsmG",
+      "checks": [
+        "native session discovery is read-only and desktop writes remain readable by native Pi",
+        "idle Host reloads terminal additions; stale writes refuse external changes",
+        "different-directory parallel tasks, same-directory exclusion, guidance and terminal input",
+        "tool summaries expose targets without expanding arguments; removed rail and settings persistence",
+        "terminal theme switches in place and workspace stays within six window sizes",
+        "legacy desktop copies publish durably without deleting originals; restart and tombstones deduplicate"
+      ],
+      "pageErrors": []
+    },
+    {
+      "name": "after-normal",
+      "requestedRoot": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-ci-paths-WsEekQ\\physical\\Pi 互通与并发 AQwVBl",
+      "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-ci-paths-WsEekQ\\physical\\Pi 互通与并发 AQwVBl",
+      "checks": [
+        "native session discovery is read-only and desktop writes remain readable by native Pi",
+        "idle Host reloads terminal additions; stale writes refuse external changes",
+        "different-directory parallel tasks, same-directory exclusion, guidance and terminal input",
+        "tool summaries expose targets without expanding arguments; removed rail and settings persistence",
+        "terminal theme switches in place and workspace stays within six window sizes",
+        "legacy desktop copies publish durably without deleting originals; restart and tombstones deduplicate"
+      ],
+      "pageErrors": []
+    }
+  ],
+  "node": "v22.23.2",
+  "platform": "win32",
+  "arch": "x64",
+  "scope": "Local source-build verification. GitHub Actions has not been rerun.",
+  "uiResults": [
+    {
+      "script": "interface",
+      "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-ci-ui-paths-llDonR\\physical\\Pi 界面优化 6Y9YI0",
+      "tempAlias": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-ci-ui-paths-llDonR\\alias",
+      "checks": [
+        "native menu removed including Alt activation; settings works without a project",
+        "thinking and real SDK tool output render without card surfaces; preferences apply immediately",
+        "Agent settings navigation preserves draft; save and activation reach real Profile",
+        "context meter follows arbitrary model window metadata and SDK usage",
+        "chat and two-column settings fit six theme/size combinations",
+        "output/file/theme preferences survive restart; meter follows the restored SDK model"
+      ],
+      "pageErrors": []
+    },
+    {
+      "script": "immersion",
+      "root": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-ci-ui-paths-llDonR\\physical\\Pi 沉浸式界面 ntZdPZ",
+      "tempAlias": "C:\\Users\\邓康楠\\AppData\\Local\\Temp\\pi-ci-ui-paths-llDonR\\alias",
+      "checks": [
+        "native disclosures animate both ways with right-side hover/focus chevrons and keyboard control",
+        "real write tool shows exact decoded content and target without JSON envelope",
+        "read and PowerShell each show one row with target and result",
+        "the expanded dashboard surrounds the original meter; dashboard and project lists animate",
+        "project toggles preserve the current conversation and always show their own indexed rows",
+        "Agent/model/thinking native pickers animate, support Escape and keyboard selection",
+        "real SDK thinking stream follows the bottom, respects manual scrolling, resumes at bottom",
+        "interface text uses a proportional font and Markdown, Monaco and xterm use a shared monospaced stack",
+        "six theme/size layouts, transparent scroll tracks and reduced-motion preference",
+        "four dividers track the pointer, respect minimum sizes and restore on reload"
+      ],
+      "pageErrors": []
+    }
+  ],
+  "integration": {
+    "checks": [
+      "M1 runtime / restricted preload / valid project",
+      "M2 real Pi conversation / read tool / stream / independent drafts",
+      "R05 SDK model/thinking setters persist and survive native navigation",
+      "model-less Agents inherit the desktop default across Host replacement",
+      "M3 file conflict and BOM / CRLF preservation",
+      "M4 native navigation retains branches and retry before root",
+      "M5 real Git checkpoints / ignored files / dirty buffers / staged changes",
+      "M6 Profile rebuild and explicit no-tools through desktop IPC",
+      "M7 same-cwd serial / Git exclusivity / two projects parallel / cancellation",
+      "R02 invalid path / explicit project relocation / per-conversation cwd binding",
+      "R07+R08 joint Profile/tree/Git restore validates target snapshot policy",
+      "M7 Host eviction / crash resume / stale revision refusal"
+    ],
+    "lifecycle": {
+      "idleHostCap": 4,
+      "observedHosts": 4,
+      "workingSetKB": [
+        173520,
+        173568,
+        176184,
+        173384
+      ],
+      "crashResume": true,
+      "staleRevisionRejected": true
+    }
+  },
+  "staticChecks": {
+    "lint": true,
+    "typecheck": true,
+    "unitTestsPassed": 20,
+    "build": true
+  }
+}

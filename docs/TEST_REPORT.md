@@ -1,5 +1,13 @@
 # 首版验证报告
 
+## 2026-12-14 · CI 会话发现测试路径
+
+- GitHub 截图中的失败位于会话互通专项的首次原生会话发现断言，期望 1 条、实际 0 条。未获取该次 runner 的完整临时路径，不能断言该次失败一定源于目录别名。本地隔离 junction 实验已复现同一失败，证明原始临时路径与桌面真实项目路径不同会导致该问题。
+- 修改会话互通、界面和沉浸式专项的临时根目录，先执行 `realpath` 再创建原生会话。保留原生 JSONL 不变、CLI/桌面互读、外部改写保护、并发互斥及恢复检查。会话互通新增路径一致性断言及目录诊断信息。界面专项同时修正已过时的 Agent 文件名断言，保存 `interface-agent` 后检查 `interface-agent.md`。
+- 使用临时 HOME、agentDir、userData、中文/空格项目目录和离线 Provider。旧脚本在别名 TEMP 下于原第 99 行复现 `0 !== 1` 并退出 1；修复后普通 TEMP 和别名 TEMP 分别通过 6 组会话互通专项。别名 TEMP 下另通过 6 组界面和 10 组沉浸式专项，页面异常均为 0。
+- 已通过 `npm run lint`、`npm run typecheck`、`npm test`（20 项）、`npm run build` 和 `npm run test:integration`（12 组）。专项入口为 `npm run test:session-interop`、`npm run test:interface`、`npm run test:immersion`。别名实验将子进程的 TEMP/TMP 指向临时 junction，在相同条件下对比旧/新脚本。检查摘要和目录信息见 [session-interop-paths.json](evidence/session-interop-paths.json)，完整本地复现脚本、报告和截图在 `test-results/ci-session-paths`。
+- 此次只改测试夹具及文档，复用已安装依赖，没有修改生产路径处理、重新打包或执行安装/卸载。未重跑远端 GitHub Actions，商业模型及此前安装、恢复与压力验证限制继续保留。
+
 ## 2026-11-23 · 代码区中文字体
 
 - 共用 `--font-mono` 在西文等宽字体之后显式列出 Noto Sans SC 与微软雅黑 UI，保留英文等宽，改善中文回退；未下载或打包额外字体，具体字体按系统安装情况选择。

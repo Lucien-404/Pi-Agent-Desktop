@@ -1,10 +1,11 @@
 import { _electron as electron } from "playwright";
-import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 
-const root = await mkdtemp(join(tmpdir(), "Pi 界面优化 "));
+// Match Main's realpath-normalized project cwd before Pi encodes its directory.
+const root = await realpath(await mkdtemp(join(tmpdir(), "Pi 界面优化 ")));
 const cwd = join(root, "项目"),
   agentDir = join(root, "agent");
 await Promise.all([mkdir(cwd), mkdir(agentDir), mkdir(join(root, "home"))]);
@@ -175,7 +176,7 @@ try {
         .waitFor();
       assert(
         (
-          await readFile(join(cwd, ".pi/profiles/new-agent.md"), "utf8")
+          await readFile(join(cwd, ".pi/profiles/interface-agent.md"), "utf8")
         ).includes("interface-agent"),
       );
       await shot("agents");

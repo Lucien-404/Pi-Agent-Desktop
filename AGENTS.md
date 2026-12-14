@@ -184,6 +184,7 @@ pi-agent-desktop/
     ├── RECOVERY.md                   # journal 阶段、备份、补偿、外部冲突与人工诊断说明
     ├── TEST_REPORT.md                # R01–R12 验收矩阵、复现命令、安装结论与真实限制
     └── evidence/
+        ├── session-interop-paths.json # CI 路径问题的本地旧版复现、普通/别名专项及集成检查
         ├── local-model-context*.json # 0.1.16 本机窗口、SDK、打包及集成验证
         ├── workspace-improvements*.json # 0.1.11 Agent/默认项/文件右键/滚动条及源码/打包验证
         ├── immersion*.json          # 0.1.10 动画/工具内容/思考跟随、集成/仪表盘与打包验证

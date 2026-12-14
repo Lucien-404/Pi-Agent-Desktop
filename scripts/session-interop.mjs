@@ -1,12 +1,16 @@
 import { _electron as electron } from "playwright";
-import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, realpath } from "node:fs/promises";
 import { join, resolve, dirname, basename } from "node:path";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-const root = await mkdtemp(join(tmpdir(), "Pi 互通与并发 "));
+const requestedRoot = await mkdtemp(join(tmpdir(), "Pi 互通与并发 "));
+// Main resolves project paths through realpath. Pi encodes the cwd string in
+// its session-directory name, so fixtures must use the same spelling even when
+// Windows TEMP contains a short path or a directory junction.
+const root = await realpath(requestedRoot);
 const agentDir = join(root, "agent"),
   cwd = join(root, "项目"),
   data = join(root, "data");
@@ -96,7 +100,25 @@ try {
     async () => {
       project = await call("projects.add", { path: cwd });
       let list = await call("conversations.list", { projectId: project.id });
-      assert.equal(list.length, 1);
+      const discoveryPaths = {
+        requestedRoot,
+        root,
+        fixtureCwd: cwd,
+        projectCwd: project.path,
+        agentDir,
+        fixtureSessionDir: native.getSessionDir(),
+        projectSessionDir: SessionManager.create(project.path).getSessionDir(),
+      };
+      assert.equal(
+        project.path,
+        cwd,
+        "Fixture and desktop cwd differ: " + JSON.stringify(discoveryPaths),
+      );
+      assert.equal(
+        list.length,
+        1,
+        "Native session discovery failed: " + JSON.stringify(discoveryPaths),
+      );
       conversation = list[0];
       assert.equal(conversation.sessionFile, native.getSessionFile());
       assert.deepEqual(await readFile(native.getSessionFile()), original);
@@ -435,6 +457,7 @@ try {
     JSON.stringify(
       {
         date: new Date().toISOString(),
+        requestedRoot,
         root,
         executable: process.env.PI_DESKTOP_EXE ?? "source build",
         checks,
